@@ -120,6 +120,9 @@ internal sealed partial class OverviewRuntime : IDisposable
         hooks = new ClientPatches(log);
         notifications = Listen<BridgeSkinAppliedPatch>();
         Listen<BridgeIconVersionPatch>();
+        Listen<BridgeClothingCardPatch>();
+        Listen<BridgePlayerCardPatch>();
+        Listen<BridgePlayerCardInternalPatch>();
         Listen<BridgeModelReadyPatch>();
         Listen<BridgeCameraSetupPatch>();
         Listen<BridgeCameraReleasePatch>();
@@ -583,6 +586,7 @@ internal sealed partial class OverviewRuntime : IDisposable
         pending.Clear();
         cameras.Clear();
         iconReports.Clear();
+        cards.Dispose();
         expired.Clear();
         nextScan = 0;
         lastScan = -1;

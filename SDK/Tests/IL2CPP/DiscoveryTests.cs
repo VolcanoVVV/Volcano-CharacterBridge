@@ -22,6 +22,13 @@ static class DiscoveryTests
         Check(found.Count == expected && found.Values.All(row => row.Ready), "verified role set");
         foreach (var (key, row) in found)
             Console.WriteLine($"PASS {key} {row.File.Length} bytes {row.File.Crc:X8}");
+        var plugin = Path.Combine(game, "BepInEx/plugins/CharacterBridge");
+        if (Directory.Exists(Path.Combine(plugin, "Portraits")))
+        {
+            foreach (var (key, row) in found)
+                PreviewCardTests.Installed(plugin, key, row.File.Crc);
+            Console.WriteLine($"PASS preview cards {found.Count} roles {3 * found.Count} sprites");
+        }
 
         var key1 = found.Keys.First();
         var match = BundleManager.Bundles[key1];

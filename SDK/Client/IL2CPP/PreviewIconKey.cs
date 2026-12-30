@@ -6,9 +6,11 @@ namespace CharacterBridge;
 // and customization identity, but version the rendered result for our heads.
 internal static class PreviewIconKey
 {
-    internal static string Role(string path)
+    internal static string Role(string path, string part = "head")
     {
-        const string prefix = "volcano_", suffix = "/head.bundle";
+        if (part is not ("head" or "top" or "bottom")) return null;
+        const string prefix = "volcano_";
+        string suffix = "/" + part + ".bundle";
         if (path == null || !path.StartsWith(prefix, StringComparison.Ordinal) ||
             !path.EndsWith(suffix, StringComparison.Ordinal)) return null;
         int length = path.Length - prefix.Length - suffix.Length;
@@ -19,7 +21,7 @@ internal static class PreviewIconKey
 
     internal static int Version(int original, uint crc)
     {
-        const uint portraitRevision = 0x43425002;
+        const uint portraitRevision = 0x43425003;
         uint salt = crc ^ portraitRevision;
         return original ^ unchecked((int)(salt == 0 ? portraitRevision : salt));
     }

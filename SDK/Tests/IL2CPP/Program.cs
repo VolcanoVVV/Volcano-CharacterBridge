@@ -356,6 +356,7 @@ static class Tests
     static void Lifecycle(string dir)
     {
         PatchChecks();
+        PreviewCardTests.Run(dir);
         WorkshopChecks();
         var views = new ExternalViewAdapters();
         void VerifyViews(bool optional)
@@ -384,7 +385,8 @@ static class Tests
             int key = PreviewIconKey.Version(original, 123);
             Check(key != original && key == PreviewIconKey.Version(original, 123) &&
                 key != PreviewIconKey.Version(original, 321) && key != PreviewIconKey.Version(~original, 123)
-                && PreviewIconKey.Version(original, 0x43425002) != original
+                && PreviewIconKey.Version(original, 0x43425003) != original
+                && key != (original ^ 0x43425002 ^ 123)
                 && key != (original ^ 0x43425001 ^ 123), "portrait cache revision");
         }
         var blob = new byte[] { 7, 6, 5, 4 };
@@ -776,7 +778,7 @@ static class Tests
         const BindingFlags instance = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         const BindingFlags callbacks = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
         var patches = client.GetTypes().Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(ModulePatch))).ToArray();
-        Check(patches.Length == 29, "Review 5.0 patch inventory");
+        Check(patches.Length == 32, "Review 5.0 patch inventory");
         var seen = new HashSet<(MethodInfo, bool)>();
         foreach (var type in patches)
         {

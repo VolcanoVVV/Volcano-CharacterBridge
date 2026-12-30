@@ -22,6 +22,7 @@ internal sealed class PortraitConfiguration : IDisposable
     internal readonly SpeechOptions Speech = new();
     internal readonly PortraitStyle Style = new();
     internal readonly GazeSettings Gaze = new();
+    internal string Cards { get; private set; } = PreviewCardFile.Parts;
     internal readonly ConfigEntry<KeyboardShortcut> InspectionShortcut;
     internal WorkshopRuntime Workshop;
     internal bool AdaptiveContacts { get; private set; }
@@ -55,6 +56,9 @@ internal sealed class PortraitConfiguration : IDisposable
         Bind("优化","远景自阴影分级",false,"战局完整视口下，使用清晰档和角色距离分级时，按屏幕占比分别缩小中远景的头部和身体阴影贴图。可能改变远处阴影细节。",v => Style.adaptiveShadows = v);
         Bind("优化","局部合成",true,"在支持的 D3D11 相机上限制最终合成区域。需要 Portrait 2.0。优先使用原生裁剪，缺少接口时使用着色器裁剪。未知滤镜及不适合裁剪的视图保持完整合成。",v => Local = v);
         Bind("渲染","平滑眼镜镜片",true,"为预览眼镜应用连续透明度。",v => SmoothLenses = v);
+        Bind("渲染","角色缩略图",PreviewCardFile.Parts,
+            "部位特写分别显示头像、上装和下装。统一头像给三者使用同一张头像。游戏原生使用游戏的三维拍摄和缓存。切换后请重新打开界面。",
+            v => Cards = v, new AcceptableValueList<string>(PreviewCardFile.Parts,PreviewCardFile.Face,PreviewCardFile.Native));
         Knob("动作","第一人称手臂放大",1,0,ArmSize.MaxStrength,"仅调整第一人称手部与袖口。0 为原尺寸，1 为自动适配。",v => ArmStrength = v);
         Bind("环境光照","跟随夜视与热成像",true,"根据玩家主相机或瞄具的设备状态保留游戏夜视滤镜和热成像调色板。",v => FollowSensors = v);
         Bind("渲染","雨滴随风偏转",true,"让流动雨滴受战局风向影响。",v => RainWind = v);
