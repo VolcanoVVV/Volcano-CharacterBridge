@@ -1,5 +1,5 @@
 #requires -Version 7.0
-# Exercise the installed binaries against the actual combined role package.
+# Exercise the verified client update with the installed API and server.
 # Everything the tests write belongs to an isolated fixture.
 [CmdletBinding()]
 param(
@@ -88,6 +88,9 @@ foreach ($id in $ids) {
         [void]$allowed.Add("$prefix/$relative")
     }
     foreach ($part in 'head','top','bottom','hands') { [void]$allowed.Add("$prefix/bundles/volcano_$stem/$part.bundle") }
+    foreach ($name in 'head.png','top.png','bottom.png','cards.txt') {
+        [void]$allowed.Add("BepInEx/plugins/CharacterBridge/Portraits/volcano_$stem/$name")
+    }
     if ($id -ceq 'Perlica') { [void]$allowed.Add("$prefix/bundles/characterbridge/actions/perlica.bundle") }
     foreach ($note in 'ReadMe.txt','Model-ReadMe.txt') {
         if ($payload.ContainsKey("$prefix/$note")) { [void]$allowed.Add("$prefix/$note") }
@@ -112,11 +115,40 @@ try {
     if ($allowed.Count) { throw 'Incomplete archive' }
 } finally { $zip.Dispose() }
 
+# Only the updated client is needed here. Preserve the installed API and
+# server and use those exact binaries to validate the combination.
+$update = 'CB-Client-5.0-Preview.zip'
+$clientZip = Get-CheckedChild $source $update
+if ((Get-LocalDigest $clientZip) -ne $hashes[$update]) { throw 'Wrong client update' }
+Assert-CbNoticeArchive $clientZip
+$zip = [IO.Compression.ZipFile]::OpenRead($clientZip)
+try {
+    $wanted = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($name in $notices.Keys) { [void]$wanted.Add("CharacterBridge-Licenses/$name") }
+    foreach ($key in $core[1],$core[2]) { [void]$wanted.Add($key) }
+    foreach ($entry in $zip.Entries) {
+        if (!$wanted.Remove($entry.FullName)) { throw "Unrecognized client payload $($entry.FullName)" }
+        if ($entry.FullName -cne $core[1] -and $entry.FullName -cne $core[2]) { continue }
+        $trusted = Get-LocalDigest "$sdk/Tests/IL2CPP/bin/Release/net10.0/$($entry.Name)"
+        $stream = $entry.Open()
+        try { $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash } finally { $stream.Dispose() }
+        if ($actual -ne $trusted) { throw "Unexpected client build $($entry.Name)" }
+        if ($entry.FullName -ceq $core[1]) {
+            $target = Get-CheckedChild $work $core[1]
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$target,$false)
+            $payload.Add($core[1],$trusted)
+        }
+    }
+    if ($wanted.Count) { throw 'Incomplete client update' }
+} finally { $zip.Dispose() }
+
 # Only run role DLLs produced by this repository's trusted current build.
 $testDir = "$work/SDK/Tests/IL2CPP/bin/Release/net10.0"
 foreach ($key in $core) {
     $dest = if ($key.StartsWith('SPT_Runtime/')) { "$work/$key" } else { "$testDir/$([IO.Path]::GetFileName($key))" }
-    Copy-CheckedFile "$game/$key" $dest $coreHash[$key]
+    if ($key -ceq $core[1]) { Copy-CheckedFile "$work/$key" $dest $payload[$key] }
+    else { Copy-CheckedFile "$game/$key" $dest $coreHash[$key] }
 }
 foreach ($suffix in '.dll','.runtimeconfig.json','.deps.json') {
     $name = 'ClientLifecycleTests' + $suffix
@@ -133,6 +165,9 @@ foreach ($id in $extensions) {
 $argsServer = @("$game/SPT_Runtime",$work) + $ids
 Invoke-OfflineCase "$sdk/Tests/Registration/bin/Release/net10.0/RegistrationTests.dll" $argsServer "$work/registration.log"
 Invoke-OfflineCase "$testDir/ClientLifecycleTests.dll" @($game,$work) "$work/discovery.log"
+if (!(Select-String -LiteralPath "$work/discovery.log" -Pattern '^PASS preview cards 20 roles 60 sprites$' -Quiet)) {
+    throw 'Unverified outfit thumbnails'
+}
 Invoke-OfflineCase "$testDir/ClientLifecycleTests.dll" @($game,'--local-roles') "$work/extensions.log"
 
 $pending = [Collections.Generic.List[string]]::new()
@@ -147,7 +182,7 @@ foreach ($key in ($payload.Keys | Sort-Object)) {
     }
     $pending.Add($key)
 }
-$plan = [ordered]@{ target=$game; archive=$hashes[$archive]; core=$coreHash; prior=$prior; changed=$pending.ToArray(); files=$payload }
+$plan = [ordered]@{ target=$game; archive=$hashes[$archive]; update=$hashes[$update]; core=$coreHash; prior=$prior; changed=$pending.ToArray(); files=$payload }
 $plan | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$work/Plan.json"
 Write-Host "Verified $($payload.Count) files. Unchanged $($payload.Count-$pending.Count), new $($payload.Count-$prior.Count), replaced $($prior.Count+$pending.Count-$payload.Count)."
 Write-Output $work

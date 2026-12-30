@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
+from Cards import checked_cards
 from Prepare import HERE, ROLES, bundles, check_path, digest, extract, metadata, read, require, write
 from Verify import compare, shader_payload, unity6
 
@@ -161,6 +162,8 @@ def assets(sources, w):
     add(sources, ASSET + "Port/Roles.json.meta", b"fileFormatVersion: 2\nguid: 70b5186df6044c5d95967ec65591cab0\nTextScriptImporter:\n  externalObjects: {}\n")
     add(sources, ASSET + "Editor/PortedRoleBuilder.cs", HERE / "Studio/PortedRoleBuilder.cs")
     add(sources, ASSET + "Editor/RoleHostCatalog.cs", HERE / "Editor/RoleHostCatalog.cs")
+    add(sources, ASSET + "Editor/RoleCardBaker.cs", HERE / "Studio/RoleCardBaker.cs")
+    add(sources, ASSET + "Editor/RoleCardBaker.cs.meta", b"fileFormatVersion: 2\nguid: 8d26f0694041447f9148ebafa95bd2ea\nMonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n")
     add(sources, ASSET + "Editor/RoleHostCatalog.cs.meta", b"fileFormatVersion: 2\nguid: 210d1748fd2443a19ce1b784b16f457e\nMonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n")
     add(sources, ASSET + "Editor/PortedRoleBuilder.cs.meta", b"fileFormatVersion: 2\nguid: 286c767685c94cdcbfd171fff8c9e12c\nMonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n")
     add(sources, "README.md", HERE / "Studio/README.md")
@@ -224,6 +227,8 @@ def check_rebuild(w, roles):
         copied = {f.relative_to(roles / i).as_posix(): digest(f) for f in (roles / i).rglob("*")
                   if f.is_file() and f.suffix != ".bundle"}
         require(copied == files, f"{i} role data mismatch")
+        cards = checked_cards(roles.parent / "Portraits", r, roles / i / bundles(r)["avatar"])
+        hashes["previews"] = {path.name: sha for path, sha in cards.values()}
         results[i] = hashes
         print("REBUILD VERIFIED", i, flush=True)
     write(roles.parent / "Rebuilt.json", results)

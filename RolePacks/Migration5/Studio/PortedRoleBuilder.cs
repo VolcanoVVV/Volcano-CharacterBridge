@@ -149,6 +149,9 @@ public static class PortedRoleBuilder
             File.Copy(temp + "/" + file, copy);
         }
         CBRenderReceipt.Write(temp, id, "characterbridge-render.bundle", Array.Empty<string>(), stages);
+        string stem = id.ToLowerInvariant();
+        RoleCardBaker.Bake(id, dest + "/bundles/characterbridge/" + stem + ".bundle",
+                           output + "/Portraits/volcano_" + stem);
         Debug.Log("PROJECT REBUILT " + id);
     }
 

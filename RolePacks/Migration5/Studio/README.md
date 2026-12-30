@@ -14,7 +14,10 @@
 1. 从菜单选择 **CharacterBridge → 5.0 角色 → 检查全部角色**。若存在缺图、骨骼或着色器错误，先解决 Console 中第一条报错。
 2. 在 `Assets/Port` 下选中角色目录或其中一个资产，使用 **构建选中角色**。也可选 **构建全部角色**。此入口直接构建现有角色资源，不要求安装 4.1 或运行游戏。
 3. 查看 Console 中的 `PORT PROJECT OUTPUT`。每次在 `SDK/Build/Ported-随机编号/Roles/<角色 ID>` 新建独立输出。Bundles 子目录保存 Unity 编译收据。构建不会自动覆盖游戏。更新前请先备份旧角色目录，成品另需配套客户端、服务器和角色扩展。
-4. `Source.sha256` 校验交付时的全部文件，`SDK/SHA256SUMS.txt` 只校验原 SDK。Unity 导入后会产生 Library 等本地缓存，不需打包。
+4. 构建会用完整原比例模型拍摄三张 512 × 512 的透明 PNG。把同一输出目录里的 `Portraits/volcano_<小写ID>` 连同 `cards.txt` 放入游戏的 `BepInEx/plugins/CharacterBridge/Portraits` 下。保留每个角色自己的子目录。手动更换模型后请一并重建图片，旧清单与新模型的 CRC 不匹配时会回退到游戏预览。
+5. `Source.sha256` 校验交付时的全部文件，`SDK/SHA256SUMS.txt` 只校验原 SDK。Unity 导入后会产生 Library 等本地缓存，不需打包。
+
+构建时请保留四个宿主独立的内部包名。SPT 引用路径仍为 `volcano_<小写ID>/head.bundle` 等。构建后会让所有选中角色的宿主同时驻留，验证 Unity 内部文件和预制体地址互不冲突。
 
 ## 角色扩展与配方
 

@@ -27,13 +27,14 @@ main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(279px,100%),
 article{border-bottom:1px solid var(--line);padding-bottom:15px;min-width:0}
 .identity{margin-bottom:10px}.identity span:last-child{font:13px system-ui;color:var(--soft);letter-spacing:0}
 .shot{display:block;border-radius:8px;overflow:hidden;background:#2d323e}
-img{display:block;width:100%;height:auto;aspect-ratio:640/832}
+img{display:block;width:100%;height:auto;object-fit:contain}
+img[width="512"]{aspect-ratio:1;background:radial-gradient(ellipse at 50% 40%,#414956,#222933)}
 article p{font-size:14px;margin-top:4px}
 .links{justify-content:flex-start;gap:17px;margin:12px 0 8px;font-size:14px}
 summary{cursor:pointer;color:var(--soft);font-size:13px}
 details p{margin:8px 0}details a{font-size:13px}
 footer{padding-bottom:35px}footer p{font-size:14px;max-width:900px}
-@media(max-width:540px){.switch{width:100%}button{flex:1;padding-inline:6px}input{width:65%}nav>div{gap:9px}.files{width:100%}}
+@media(max-width:620px){.switch{width:100%;gap:4px}button{flex:1;padding-inline:2px;font-size:14px}input{width:65%}nav>div{gap:9px}.files{width:100%}}
 </style>
 </head>
 <body>
@@ -41,16 +42,21 @@ footer{padding-bottom:35px}footer p{font-size:14px;max-width:900px}
 <section><div class="brand">CHARACTERBRIDGE &nbsp; / &nbsp; SPT 5.0</div>
 <h1>角色与着色器图鉴</h1>
 <p>20 个角色 · Unity 6000.5.7f1 · D3D11 · Render API 2</p>
-<p>切换渲染模式查看同一姿势的差异。点击图片可查看原图。</p></section>
+<p>查看游戏里的头像与服装缩略图，或切换到全身渲染对照。点击图片可查看原图。</p></section>
 <section class="files" aria-label="下载与校验">
 <a href="CB-Roles-5.0-20.zip">全部角色安装包 <span>↗</span></a>
+<a href="CB-Client-5.0-Preview.zip">配套客户端更新 <span>↗</span></a>
 <a href="CB-Models-Shaders-Unity6.zip">模型与 Shader 工程 <span>↗</span></a>
 <a href="Proof/shaders.json">旧版路径与编译结果 <span>↗</span></a>
+<a href="Proof/visibility.json">同场加载验证 <span>↗</span></a>
 <a href="README.md">安装说明与验证范围 <span>↗</span></a>
 </section></header>
 <nav aria-label="查找和对比"><div><input id="search" type="search" aria-label="搜索角色" placeholder="搜索角色名或 ID"><output id="count" aria-live="polite">20 / 20</output>
 <div class="switch" role="group" aria-label="渲染模式">
-<button type="button" data-mode="Portrait" aria-pressed="true">肖像</button>
+<button type="button" data-mode="head" aria-pressed="true">头像</button>
+<button type="button" data-mode="top" aria-pressed="false">上装</button>
+<button type="button" data-mode="bottom" aria-pressed="false">下装</button>
+<button type="button" data-mode="Portrait" aria-pressed="false">肖像</button>
 <button type="button" data-mode="Toon" aria-pressed="false">场景</button>
 <button type="button" data-mode="Outline" aria-pressed="false">描边</button>
 </div></div></nav>
@@ -74,6 +80,9 @@ for(const b of buttons)b.addEventListener('click',()=>{
  for(const card of cards){
   const shot=card.querySelector('.shot'),image=shot.querySelector('img');
   const path='Proof/'+card.dataset.id+'/'+b.dataset.mode+'.png';
+  const square=['head','top','bottom'].includes(b.dataset.mode);
+  image.setAttribute('width',square?'512':'640');
+  image.setAttribute('height',square?'512':'832');
   shot.setAttribute('href',path);
   image.setAttribute('src',path);
   image.alt=card.querySelector('h2').textContent+' '+b.textContent;

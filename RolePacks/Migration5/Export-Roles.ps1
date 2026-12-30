@@ -88,9 +88,30 @@ foreach ($id in $ids) {
     }
 }
 $log = "$pack/Export.log"
+Copy-ExportFile "$PSScriptRoot/Studio/RoleCardBaker.cs" "$pack/SDK/Unity/Assets/Editor/RoleCardBaker.cs"
+Copy-ExportFile "$PSScriptRoot/Tests/CardCheck.cs" "$pack/SDK/Unity/Assets/Editor/CardCheck.cs"
+$loader = 'Client/IL2CPP/PreviewCardTexture.cs'
+$pin = @(Get-Content -LiteralPath "$sdk/SHA256SUMS.txt" | Where-Object { $_.EndsWith("  $loader") })
+if ($pin.Count -ne 1) { throw 'Missing SDK sprite loader checksum' }
+$mounted = "$pack/SDK/Unity/Assets/Editor/PreviewCardTexture.cs"
+Copy-ExportFile "$sdk/$loader" $mounted
+Assert-CbCoreInput $mounted $pin[0].Substring(0,64) -IsolatedCopy
+$priorInput, $priorOutput, $priorIds = $env:CB_CARD_INPUT, $env:CB_CARD_OUTPUT, $env:CB_CARD_IDS
+try {
+    $env:CB_CARD_INPUT = "$w/ServerStage/SPT_Runtime/user/mods"
+    $env:CB_CARD_OUTPUT = "$pack/Portraits"
+    $env:CB_CARD_IDS = $ids -join ','
+    $passes = @('CARD BATCH PASS 20') + @($ids | ForEach-Object { "CARD DECODE PASS $_" })
+    Invoke-CbUnity6 -Workspace "$pack/SDK" -Editor $Editor -Step Cards -Method CardCheck.Bake -Expected $passes -TimeoutSeconds 1800
+} finally {
+    $env:CB_CARD_INPUT, $env:CB_CARD_OUTPUT, $env:CB_CARD_IDS = $priorInput, $priorOutput, $priorIds
+}
 $arguments = '-batchmode -quit -force-d3d11 -projectPath "{0}/SDK/Unity" -executeMethod PackExporter.PackageRoles -cbRoles "{0}/Roles" -cbIds {1} -cbOutput "{2}" -logFile "{3}"' -f $pack,($ids -join ','),$out,$log
 $process = Start-Process -FilePath $Editor -ArgumentList $arguments -WindowStyle Hidden -PassThru
 if (!$process.WaitForExit(3600000) -or $process.ExitCode) { throw "Unity export failed. See $log" }
+& $Python -B -X utf8 -u "$PSScriptRoot/Cards.py" $pack
+if ($LASTEXITCODE) { throw 'Cannot add verified role previews' }
+& "$PSScriptRoot/Test-Catalog.ps1" -Export $pack -Editor $Editor
 $hashes = foreach ($id in $ids) {
     if (!(Select-String -LiteralPath $log -Pattern "^ROLE PACKAGE PASS $id$" -CaseSensitive -Quiet)) {
         throw "Missing package result $id"

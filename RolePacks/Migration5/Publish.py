@@ -9,6 +9,7 @@ import zipfile
 from contextlib import nullcontext
 from pathlib import Path
 
+from Cards import PORTRAITS, SLOTS, checked_cards
 from Prepare import HERE, ROLES, bundles, check_path, copy, digest, metadata, read, require, write
 from SourceProject import SDK, safe
 from Verify import shader_payload, unity6
@@ -17,13 +18,15 @@ SERVER = "SPT_Runtime/user/mods/CharacterBridge.Server/Roles/"
 CLIENT = "BepInEx/plugins/CharacterBridgeRoles/"
 NOTICE = "CharacterBridge-Licenses/"
 MULTI = "CB-Roles-5.0-20.zip"
+CORE = "CB-Client-5.0-Preview.zip"
+PLUGIN = "BepInEx/plugins/CharacterBridge/"
 PROJECT = "CB-Models-Shaders-Unity6.zip"
 LEGACY_COMMIT = "fd2d39a0b66a05e521c6339158fd0f140eb9e8c9"
 GAME_ROLES = "ServerStage/SPT_Runtime/user/mods"
 LABELS = ("HAND VOLUME", "HAND SCALE PASS", "HAND SAMPLE PASS", "PALM REBIND PASS",
           "BODY PROBE PASS", "EYE SIGNALS PASS", "PORTRAIT OVERVIEW PASS", "PLAYBACK PASS",
           "WORLD DANCE LIGHT PASS", "WORLD WEATHER PASS", "WORLD LATE IK PASS",
-          "PREVIEW LATE POSE PASS", "WORKSHOP FIRST CAMERA PASS")
+          "PREVIEW LATE POSE PASS", "WORKSHOP FIRST CAMERA PASS", "PREVIEW HEAD SCALE PASS")
 
 
 def hexdigest(data):
@@ -152,6 +155,9 @@ def matches_integration(args):
     require("PASS duplicate registration rejected without changes" in server and
             "PASS 101 SPT bundles with CRC, size and dependencies" in server, "Missing SPT bundle checks")
     end = "PASS SPTushonka manifest, cache recovery, isolation, cancellation and restart"
+    previews = "PASS preview cards 20 roles 60 sprites"
+    require(previews in discovery, "Missing avatar/preview integrity checks")
+    summary.append(previews)
     require(end in discovery, "Missing client discovery checks")
     summary.append(end)
     return summary
@@ -201,9 +207,19 @@ def proof(args, r, log, modules, grip, rebuilt, package):
         copy(file, out / file.name)
     for name in ("Portrait", "Toon", "Outline"):
         require((out / (name + ".png")).is_file(), f"Missing {i} {name}")
-    write(out / "checks.json", {"id": i, "extensions": extra, "sdk": stock, "grip": samples, "rebuild": rebuilt[i]})
+    previews = {}
+    for name, (file, sha) in checked_cards(args.export / "Portraits", r, args.export / "Roles" / i /
+                                          bundles(r)["avatar"]).items():
+        require(package[name] == sha, "Changed part preview " + name)
+        previews[file.name] = sha
+        if file.name in SLOTS:
+            copy(file, out / file.name)
+    refreshed = checked_cards(args.rebuilt.parent / "Portraits", r, args.rebuilt / i / bundles(r)["avatar"])
+    require(rebuilt[i]["previews"] == {p.name: h for p, h in refreshed.values()}, "Changed studio previews " + i)
+    write(out / "checks.json", {"id": i, "extensions": extra, "sdk": stock, "grip": samples,
+                                "previews": previews, "rebuild": rebuilt[i]})
     return {"id": i, "label": r["label"], "plugin": plugin in package,
-            "source": r["route"], "parts": values["files"], "unavailable": quality["unavailable"],
+            "source": r["route"], "parts": values["files"], "unavailable": quality["unavailable"], "previews": previews,
             "renderer": {k: shader[k] for k in ("toon", "portrait", "renderApi", "unity", "sdkVersion")}}
 
 
@@ -230,6 +246,8 @@ def combine(args):
             require(digest(path) == manifest[name], f"Changed archive {name}")
             folder = args.export / "Roles" / i
             expected = dict(license_files)
+            for name, (_, sha) in checked_cards(args.export / "Portraits", r, folder / bundles(r)["avatar"]).items():
+                expected[name] = sha
             for f in folder.rglob("*"):
                 if not check_path(f).is_file():
                     continue
@@ -261,7 +279,8 @@ def combine(args):
                             combined.writestr(key, data)
             print("PACKAGE", i, flush=True)
     require(len({k.lower() for k in merged}) == len(merged) and
-            sum(k.endswith(".dll") for k in merged) == 8 and sum(k.endswith(".bundle") for k in merged) == 101,
+            sum(k.endswith(".dll") for k in merged) == 8 and sum(k.endswith(".bundle") for k in merged) == 101 and
+            sum(k.endswith(".png") for k in merged) == 60 and sum(k.endswith("/cards.txt") for k in merged) == 20,
             "Package file set")
     with zipfile.ZipFile(args.output / MULTI) as z:
         require(z.namelist() == list(merged), "Unexpected combined archive entries")
@@ -270,6 +289,45 @@ def combine(args):
     put_sums(args.output / "Roles/SHA256SUMS.txt", manifest)
     put_sums(args.output / "Installed.sha256", merged)
     return merged
+
+
+def live_catalog(export, package):
+    """Match what the Unity process held open to the actual ZIP payload."""
+    log = lines(export / "SDK/Catalog.log")
+    checks = ["PORT CONCURRENT HOSTS PASS 80", "CATALOG PASS 20 roles 101 bundles 60 sprites"]
+    order = [s.removeprefix("CATALOG DISPLAY PASS ") for s in log if s.startswith("CATALOG DISPLAY PASS ")]
+    require(all(log.count(s) == 1 for s in checks) and
+            order == ["Daniya", *(r["id"] for r in ROLES if r["id"] != "Daniya")],
+            "Missing concurrent display, skin or thumbnail test")
+    fingerprints = {}
+    for line in log:
+        if not line.startswith(("CATALOG FILE ", "CATALOG SPRITE ")):
+            continue
+        _, kind, sha, path = line.split(" ", 3)
+        name = (SERVER if kind == "FILE" else PORTRAITS) + safe(path)
+        require(name not in fingerprints, "Duplicate live asset " + name)
+        fingerprints[name] = sha
+    require(len(fingerprints) == 161 and
+            fingerprints == {k: h for k, h in package.items() if k.endswith((".bundle", ".png"))},
+            "Live catalog differs from packaged assets")
+    return {"order": order, "checks": checks, "sha256": fingerprints}
+
+
+def client_update(args):
+    path = args.client
+    require(path.parent.parent.resolve() == (SDK / "Build/Packages").resolve() and
+            sums(path.parent / "SHA256.txt").get(path.name) == digest(path), "Unverified client package")
+    notices = SDK / NOTICE
+    expected = {NOTICE + f: digest(notices / f) for f in [*sums(notices / "SHA256SUMS.txt"), "SHA256SUMS.txt"]}
+    for dll in ("CharacterBridge.dll", "CharacterBridge.API.dll"):
+        expected[PLUGIN + dll] = digest(SDK / "Tests/IL2CPP/bin/Release/net10.0" / dll)
+    with zipfile.ZipFile(path) as src:
+        require(len(src.namelist()) == len(expected) and set(src.namelist()) == expected.keys(),
+                "Supply the verified -CoreOnly client ZIP")
+        for name, sha in expected.items():
+            require(hexdigest(src.read(name)) == sha, "Unexpected client file " + name)
+    copy(path, args.output / CORE)
+    require(digest(path) == digest(args.output / CORE), "Damaged client package")
 
 
 def gallery(out, records):
@@ -282,7 +340,7 @@ def gallery(out, records):
         note = "未提供的可选表情通道为 " + html.escape(hint) if hint else "可选表情通道齐全"
         cards.append(f"""<article data-id="{i}">
 <div class="identity"><span>{i}</span><span>{len(r['parts'])} 个资源包{addon}</span></div>
-<a class="shot" href="Proof/{i}/Portrait.png"><img src="Proof/{i}/Portrait.png" width="640" height="832" loading="lazy" alt="{label} 肖像"></a>
+<a class="shot" href="Proof/{i}/head.png"><img src="Proof/{i}/head.png" width="512" height="512" loading="lazy" alt="{label} 头像"></a>
 <h2>{label}</h2><p>{data['vertices']:,} 顶点 · {data['slots']} 材质槽 · {data['blendShapes']} 形态键</p>
 <div class="links"><a href="Roles/{i}.zip">角色包</a><a href="Proof/{i}/render.json">Shader</a><a href="Proof/{i}/checks.json">测试</a></div>
 <details><summary>模型记录</summary><p>{note}</p><a href="Proof/{i}/validation.json">SDK 校验</a>　<a href="Proof/{i}/parity.json">迁移比对</a></details></article>""")
@@ -297,6 +355,9 @@ def publish(args):
     require(digest(project) == args.project_sha.lower(), "Unverified source project")
     for log in (args.workspace / "Verify.log", args.project / "SDK/ProjectBuild.log"):
         require(lines(log).count("PORT CONCURRENT HOSTS PASS 80") == 1, "Missing host coexistence test " + str(log))
+    decoded = lines(args.export / "SDK/Cards.log")
+    require("CARD BATCH PASS 20" in decoded and all(decoded.count("CARD DECODE PASS " + r["id"]) == 1 for r in ROLES),
+            "Missing native sprite decode or teardown tests")
     require(lines(args.project / "SDK/ProjectCheck.log").count("PORT PROJECT PASS 20") == 1 and
             lines(args.project / "SDK/ProjectBuild.log").count("PORT PROJECT BUILD PASS 20") == 1 and
             args.rebuilt.resolve().is_relative_to((args.project / "SDK/Build").resolve()), "Wrong project")
@@ -308,7 +369,9 @@ def publish(args):
     server = matches_integration(args)
     shaders = shader_index(args)
     args.output.mkdir(parents=True, exist_ok=False)
+    client_update(args)
     package = combine(args)
+    catalog = live_catalog(args.export, package)
     receipts = []
     for r in ROLES:
         log = standard["Pilot" if r["route"] == "Pilot" else "Other"]
@@ -316,6 +379,7 @@ def publish(args):
     gallery(args.output, receipts)
     write(args.output / "Roles.json", receipts)
     write(args.output / "Proof/registration.json", server)
+    write(args.output / "Proof/visibility.json", catalog)
     write(args.output / "Proof/shaders.json", shaders)
     copy(project, args.output / PROJECT)
     require(digest(args.output / PROJECT) == args.project_sha.lower(), "Damaged source project")
@@ -327,7 +391,7 @@ def publish(args):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    for key in ("workspace", "export", "project", "rebuilt", "pilots", "models", "modules", "grip", "output"):
+    for key in ("workspace", "export", "client", "project", "rebuilt", "pilots", "models", "modules", "grip", "output"):
         cli.add_argument("--" + key, required=True, type=lambda x: check_path(Path(x).absolute()))
     cli.add_argument("--project-sha", required=True)
     cli.add_argument("--installed-archive", type=Path)
