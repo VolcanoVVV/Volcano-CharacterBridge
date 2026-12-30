@@ -389,6 +389,53 @@ internal static class PreviewStageTests {
         }
     }
 
+    static void SingleHead(PreviewStage stage, Camera camera, SkinnedMeshRenderer head, string id) {
+        var original = head.bones;
+        int slot = Array.FindIndex(original, bone => bone && bone.name == "Base HumanHead");
+        Require(slot >= 0, "Missing preview head driver " + id);
+        var driver = original[slot];
+        var scale = driver.localScale;
+        var originalPose = driver.localToWorldMatrix;
+        var baked = new Mesh();
+        try {
+            head.BakeMesh(baked);
+            var baseline = baked.vertices;
+            var weights = head.sharedMesh.boneWeights;
+            var rigid = Enumerable.Range(0, baseline.Length).Where(i =>
+                weights[i].boneIndex0 == slot && weights[i].weight0 >= .99999f).ToArray();
+            Require(rigid.Length > 32, "No rigid face landmarks " + id);
+            float Difference() {
+                head.BakeMesh(baked);
+                var changed = baked.vertices;
+                return rigid.Max(i => (changed[i] - baseline[i]).magnitude);
+            }
+            Require(stage.Collect(camera) && head.bones[slot] == driver, "Rescaled an undistorted head");
+            stage.After(camera);
+            driver.localScale = Vector3.Scale(scale, new Vector3(1f, 1.45f, 1f));
+            float raw = Difference();
+            var stretched = driver.localToWorldMatrix;
+            Require(raw > .001f && stage.Collect(camera) && head.bones[slot] != driver &&
+                driver.localToWorldMatrix == stretched, "Preview scaled the shared skeleton " + id);
+            float corrected = Difference();
+            Require(corrected < .0001f, $"Nonuniform head {id} raw={raw} residual={corrected}");
+            stage.After(camera);
+            Require(head.bones.SequenceEqual(original), "Leaked head proxy " + id);
+            Require(stage.Collect(camera), "Failed head resample");
+            var rebound = head.bones;
+            rebound[slot] = original[0];
+            head.bones = rebound;
+            stage.Restore();
+            Require(head.bones[slot] == original[0], "Overwrote a pooled renderer rebind");
+            Debug.Log($"PREVIEW HEAD SCALE PASS {id} rigid={rigid.Length} raw={raw:F6} residual={corrected:F6}");
+        } finally {
+            stage.Restore();
+            driver.localScale = scale;
+            head.bones = original;
+            Object.DestroyImmediate(baked);
+        }
+        Require(driver.localToWorldMatrix == originalPose, "Changed head animation source " + id);
+    }
+
     internal static void Run(Profile p, AssetBundle pack, RigAssets assets, Shader shader, List<SkinnedMeshRenderer> parts) {
         var head = parts.Single(x => x.sharedMesh.name == p.id + "_head");
         var camera = new GameObject("OneShot").AddComponent<Camera>();
@@ -496,6 +543,7 @@ internal static class PreviewStageTests {
                     batch.Active == 0 && buffers > 0 && camera.commandBufferCount == buffers && differences == 0,
                     $"Portrait fallback {p.id} pixels={differences} buffers={buffers}/{camera.commandBufferCount} error={failure}");
                 Debug.Log($"PORTRAIT RECOVERY PASS {p.id} differences={differences} buffers={buffers}");
+                SingleHead(stage, camera, head, p.id);
                 var alternate = new GameObject("Thumbnail").AddComponent<Camera>();
                 var small = RenderTexture.GetTemporary(128, 128, 24, RenderTextureFormat.ARGB32);
                 try {

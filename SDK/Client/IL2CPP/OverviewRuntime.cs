@@ -659,6 +659,10 @@ internal sealed partial class OverviewRuntime : IDisposable
                       (camera.cameraType == CameraType.Game || camera.cameraType == CameraType.Preview);
                 if (!validCamera || (camera.cullingMask & (1 << skin.gameObject.layer)) == 0 ||
                     skin.forceRenderingOff) continue;
+                // This view renders once and persists the result. Never save a
+                // blank frame when a role without local artwork is still loading.
+                if (!player && camera.name.EndsWith("/PlayerIconCamera", StringComparison.Ordinal) &&
+                    !owner.FindView(skin)) continue;
                 pendingGuard[skin] = false;
                 skin.forceRenderingOff = true;
             }

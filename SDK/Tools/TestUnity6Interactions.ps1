@@ -61,6 +61,7 @@ $inputs = @{
     'Client/IL2CPP/PreviewGrip.cs'='Unity/Assets/PreviewGrip.cs'
     'Tests/PreviewGripUnityShim.cs'='Unity/Assets/PreviewGripUnityShim.cs'
     'Client/IL2CPP/PreviewHostTint.cs'='Unity/Assets/PreviewHostTint.cs'
+    'Client/IL2CPP/PreviewHeadShape.cs'='Unity/Assets/PreviewHeadShape.cs'
     'Client/IL2CPP/HandBindings.cs'='Unity/Assets/HandBindings.cs'
     'Client/GearVisibility.cs'='Unity/Assets/GearVisibility.cs'
     'Client/GearPass.cs'='Unity/Assets/GearPass.cs'

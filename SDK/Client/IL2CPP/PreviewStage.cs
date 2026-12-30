@@ -26,7 +26,11 @@ internal sealed class PreviewStage : IDisposable {
         internal Transform root;
         internal bool first, hand, dirty = true, tracked, rejected, enabled, active;
         internal PreviewHostTint tint;
+        internal PreviewHeadShape head;
+        internal bool reportedStretch;
         internal void Release() {
+            head?.Dispose();
+            head = null;
             var owned = tint;
             tint = null;
             owned?.Dispose();
@@ -132,6 +136,7 @@ internal sealed class PreviewStage : IDisposable {
     bool IsHand(Mesh mesh) => hands != null && mesh.name == profile.firstPerson;
     readonly List<Host> assembling = new List<Host>();
     readonly List<SkinnedMeshRenderer> guarded = new List<SkinnedMeshRenderer>();
+    readonly List<PreviewHeadShape> adjusted = new List<PreviewHeadShape>();
     Camera guardCamera;
     readonly BodyBindings bodies;
     readonly Dictionary<Rig, Actor> actors = new Dictionary<Rig, Actor>();
@@ -462,6 +467,8 @@ internal sealed class PreviewStage : IDisposable {
     }
 
     void RestoreAssembly() {
+        foreach (var head in adjusted) head.Restore();
+        adjusted.Clear();
         foreach (var skin in guarded) if (skin) skin.forceRenderingOff = false;
         guarded.Clear();
         guardCamera = null;
@@ -532,6 +539,8 @@ internal sealed class PreviewStage : IDisposable {
             foreach (var h in hosts) {
                 if (!h.active || h.hand) continue;
                 var ready = allowFull(h.skin);
+                if (!World && ready.HasValue && h.mesh.name == profile.id + "_head")
+                    h.head ??= PreviewHeadShape.Find(h.skin);
                 if (!ready.HasValue) assembling.Add(h);
                 else if (ready.Value) visible.Add(h.skin);
             }
@@ -655,7 +664,29 @@ internal sealed class PreviewStage : IDisposable {
 #endif
         GuardAssembly(camera);
         TrackVisible();
+        if (!World) FitSingleHeads(camera);
         return true;
+    }
+
+    void FitSingleHeads(Camera camera) {
+        foreach (var host in hosts) {
+            var skin = host.skin;
+            if (host.head == null || !host.active || !host.tracked || !skin.enabled ||
+                skin.forceRenderingOff || (camera.cullingMask & (1 << skin.gameObject.layer)) == 0) continue;
+            bool owned = false;
+            foreach (var rig in actors.Keys) {
+                if (Array.IndexOf(rig.Drivers, skin) < 0) continue;
+                owned = true;
+                break;
+            }
+            if (owned || !host.head.Apply()) continue;
+            adjusted.Add(host.head);
+            guardCamera = camera;
+            if (!host.reportedStretch) {
+                host.reportedStretch = true;
+                log?.Invoke($"Preview rig {profile.id} corrected non-uniform head scale camera={camera.name}");
+            }
+        }
     }
 
     internal Func<Camera, SkinnedMeshRenderer, bool> OwnsView;
