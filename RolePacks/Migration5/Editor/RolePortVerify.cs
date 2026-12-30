@@ -127,7 +127,10 @@ public static partial class RolePort
     {
         try
         {
-            foreach (var role in Selection())
+            var roles = Selection();
+            RoleHostCatalog.CheckTogether(roles.Select(r => r.id),
+                id => "../ServerStage/SPT_Runtime/user/mods/Volcano-" + id + "/bundles");
+            foreach (var role in roles)
             {
                 Debug.Log("PORT VERIFYING " + role.id);
                 VerifyOne(role);

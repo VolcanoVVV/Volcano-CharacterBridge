@@ -29,7 +29,7 @@ $prepare = @('--workspace',$work,'--sdk',$sdk,'--audit',$Audit,'--characters',$C
 if ($LASTEXITCODE) { throw "Role preparation failed. See $work/Prepare.log" }
 $ids = (Get-Content -LiteralPath "$work/roster.json" -Raw | ConvertFrom-Json).items.id
 if ($ids.Count -ne 20 -or 'Urara' -in $ids) { throw 'Role set changed' }
-foreach ($file in 'RolePort.cs','RolePortBuild.cs','RolePortVerify.cs') {
+foreach ($file in 'RolePort.cs','RolePortBuild.cs','RolePortVerify.cs','RoleHostCatalog.cs') {
     $path = "$PSScriptRoot/Editor/$file"
     Assert-CbPlainPath $path -IgnorePins
     [IO.File]::Copy($path,"$work/Unity/Assets/Editor/$file",$false)
@@ -42,7 +42,7 @@ try {
     Invoke-CbUnity6 -Editor $Editor -Workspace $work -Step Import -Method RolePort.Build -Expected 'PORT BUILD OK' -TimeoutSeconds 3600
     & $Python -B -X utf8 "$PSScriptRoot/Verify.py" $work --select-pilots *> "$work/Pilots.log"
     if ($LASTEXITCODE) { throw "Pilot shader comparison failed. See $work/Pilots.log" }
-    $expected = @('PORT VERIFY OK') + @($ids | ForEach-Object { "PORT VERIFIED $_" })
+    $expected = @('PORT VERIFY OK','PORT CONCURRENT HOSTS PASS 80') + @($ids | ForEach-Object { "PORT VERIFIED $_" })
     Invoke-CbUnity6 -Editor $Editor -Workspace $work -Step Verify -Method RolePort.Verify -Expected $expected -TimeoutSeconds 3600
     & $Python -B -X utf8 -u "$PSScriptRoot/Verify.py" $work *> "$work/Parity.log"
     if ($LASTEXITCODE) { throw "Serialized data comparison failed. See $work/Parity.log" }

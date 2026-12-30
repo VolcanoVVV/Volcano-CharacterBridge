@@ -295,6 +295,8 @@ def publish(args):
     require(not args.output.exists() and len(ROLES) == 20 and not any(r["id"] == "Urara" for r in ROLES), "Output or roster")
     project = args.project.with_suffix(".zip")
     require(digest(project) == args.project_sha.lower(), "Unverified source project")
+    for log in (args.workspace / "Verify.log", args.project / "SDK/ProjectBuild.log"):
+        require(lines(log).count("PORT CONCURRENT HOSTS PASS 80") == 1, "Missing host coexistence test " + str(log))
     require(lines(args.project / "SDK/ProjectCheck.log").count("PORT PROJECT PASS 20") == 1 and
             lines(args.project / "SDK/ProjectBuild.log").count("PORT PROJECT BUILD PASS 20") == 1 and
             args.rebuilt.resolve().is_relative_to((args.project / "SDK/Build").resolve()), "Wrong project")

@@ -107,7 +107,7 @@ public static class PortedRoleBuilder
             foreach (var key in new[] { "assets/toon.shader", "assets/portrait.shader", "assets/characterbridge.json" })
                 Require(part.assets.Any(a => a.key == key), id + " missing address " + key);
         return new AssetBundleBuild {
-            assetBundleName = Path.GetFileName(target) + ".bundle",
+            assetBundleName = RoleHostCatalog.BuildName(id, part.name),
             assetNames = part.assets.Select(s => s.file).ToArray(),
             addressableNames = part.assets.Select(s => s.key).ToArray()
         };
@@ -182,6 +182,7 @@ public static class PortedRoleBuilder
             Generate(entry, output);
             EditorUtility.UnloadUnusedAssetsImmediate();
         }
+        RoleHostCatalog.CheckTogether(entries.Select(e => e.id), id => output + "/Roles/" + id + "/bundles");
         Debug.Log("PORT PROJECT OUTPUT " + Path.GetFullPath(output + "/Roles"));
         Debug.Log("PORT PROJECT BUILD PASS " + entries.Length);
     }

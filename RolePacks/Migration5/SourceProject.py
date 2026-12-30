@@ -160,6 +160,8 @@ def assets(sources, w):
     add(sources, ASSET + "Port/Roles.json", (json.dumps({"roles": roster}, indent=2) + "\n").encode())
     add(sources, ASSET + "Port/Roles.json.meta", b"fileFormatVersion: 2\nguid: 70b5186df6044c5d95967ec65591cab0\nTextScriptImporter:\n  externalObjects: {}\n")
     add(sources, ASSET + "Editor/PortedRoleBuilder.cs", HERE / "Studio/PortedRoleBuilder.cs")
+    add(sources, ASSET + "Editor/RoleHostCatalog.cs", HERE / "Editor/RoleHostCatalog.cs")
+    add(sources, ASSET + "Editor/RoleHostCatalog.cs.meta", b"fileFormatVersion: 2\nguid: 210d1748fd2443a19ce1b784b16f457e\nMonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n")
     add(sources, ASSET + "Editor/PortedRoleBuilder.cs.meta", b"fileFormatVersion: 2\nguid: 286c767685c94cdcbfd171fff8c9e12c\nMonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n")
     add(sources, "README.md", HERE / "Studio/README.md")
 
@@ -207,7 +209,8 @@ def check_rebuild(w, roles):
             if part == "actions":
                 require(digest(rebuilt) == digest(original / rel), f"Changed actions {i}")
             else:
-                compiled = w / "Build/RolePort" / i / Path(rel).name
+                stem = i.lower() if part == "avatar" else i.lower() + "_" + part
+                compiled = w / "Build/RolePort" / i / (stem + ".bundle")
                 key = i + "/" + part
                 unity6(compiled)
                 compare(compiled, rebuilt, key, {}, part)

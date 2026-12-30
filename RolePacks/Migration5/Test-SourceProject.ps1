@@ -57,7 +57,7 @@ foreach ($id in (Get-Content -LiteralPath "$toolRoot/RoleExtensions.txt")) {
     }
 }
 Invoke-CbUnity6 -Editor $Editor -Workspace $local -Step ProjectCheck -Method PortedRoleBuilder.Verify -Expected 'PORT PROJECT PASS 20' -TimeoutSeconds 3600
-Invoke-CbUnity6 -Editor $Editor -Workspace $local -Step ProjectBuild -Method PortedRoleBuilder.BuildAll -Expected 'PORT PROJECT BUILD PASS 20' -TimeoutSeconds 3600
+Invoke-CbUnity6 -Editor $Editor -Workspace $local -Step ProjectBuild -Method PortedRoleBuilder.BuildAll -Expected @('PORT PROJECT BUILD PASS 20','PORT CONCURRENT HOSTS PASS 80') -TimeoutSeconds 3600
 $path = (Select-String -LiteralPath "$local/ProjectBuild.log" -Pattern '^PORT PROJECT OUTPUT (.+)$').Matches[0].Groups[1].Value
 if ((Get-Item -LiteralPath $path).Parent.Parent.FullName -ne "$local\Build") { throw "Unexpected role output $path" }
 & $Python -B -X utf8 -u "$PSScriptRoot/SourceProject.py" $Workspace check $path *> "$projectPath/Rebuild.log"

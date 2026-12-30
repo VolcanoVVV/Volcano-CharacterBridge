@@ -360,7 +360,7 @@ public static partial class RolePort
             if (part == "avatar") Upgrade(r, inv.addresses, files);
             return new AssetBundleBuild
             {
-                assetBundleName = (part == "avatar" ? r.Key : part) + ".bundle",
+                assetBundleName = RoleHostCatalog.BuildName(r.id, part),
                 assetNames = files.ToArray(),
                 addressableNames = inv.addresses
             };

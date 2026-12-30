@@ -11,7 +11,7 @@ from pathlib import Path
 import UnityPy
 import HandRest
 
-from Prepare import BLINK, ROLES, blink_profile, bundles, check_path, digest, extract, ground_profile, read, require, write
+from Prepare import BLINK, HOSTS, ROLES, blink_profile, bundles, check_path, digest, extract, ground_profile, read, require, write
 
 
 def unity6(file):
@@ -306,9 +306,31 @@ def audit(w, r):
     return result
 
 
+def host_catalog(root, roles):
+    """Match Unity's serialized-file namespace, independently of SPT paths."""
+    catalog = {}
+    for role in roles:
+        stem = role["id"].lower()
+        paths = bundles(role)
+        for part in HOSTS:
+            file = root / ("Volcano-" + role["id"]) / paths[part]
+            unity6(file)
+            env = UnityPy.load(str(file))
+            archive, = env.files.values()
+            cab, = (key for key in archive.files if re.fullmatch("CAB-[0-9a-f]{32}", key))
+            require(cab not in catalog, f"Serialized file collision {cab}: {catalog.get(cab)}, {file}")
+            info, = (obj.read() for obj in env.objects if obj.type.name == "AssetBundle")
+            require(info.m_AssetBundleName == f"{stem}_{part}.bundle", f"Shared or wrong build name: {file}")
+            catalog[cab] = file.relative_to(root).as_posix()
+    return catalog
+
+
 def verify(workspace, ids):
     selected = ids.split(",") if ids else [r["id"] for r in ROLES]
     require(len(set(selected)) == len(selected) and set(selected) <= {r["id"] for r in ROLES}, "Unknown selection")
+    rows = [r for r in ROLES if r["id"] in selected]
+    catalog = host_catalog(workspace / "ServerStage/SPT_Runtime/user/mods", rows)
+    print("HOST CATALOG PASS", len(catalog), flush=True)
     for r in ROLES:
         i = r["id"]
         if i in selected:
