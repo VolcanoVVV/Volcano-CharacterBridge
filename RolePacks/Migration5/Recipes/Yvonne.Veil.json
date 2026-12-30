@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "enabled": true,
+  "slots": [
+    {"name":"Face", "kind":1},
+    {"name":"Iris", "kind":4},
+    {"name":"Glint","kind":5},
+    {"name":"Hair", "kind":6}
+  ],
+  "channels": {"x":0.83,"y":0.66,"z":0.15,"w":0.34},
+  "options": {"x":0.32,"y":0.85,"z":0,"w":0},
+  "hair": {"x":0.73,"y":0.69,"z":0.26,"w":0.92}
+}

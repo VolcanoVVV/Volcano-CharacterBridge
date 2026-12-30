@@ -1,0 +1,22 @@
+[
+  {"id":"AphoMei",     "label":"后崩坏书·芽衣",    "route":"Style",    "game":"Honkai3", "splitBlink":true, "hands":"ordered"},
+  {"id":"Appraiser",   "label":"鉴定师·夏日澄空",   "route":"Style",    "game":"Neverness", "hands":"ordered"},
+  {"id":"Ceobe",       "label":"小刻",             "route":"Style",    "game":"Endfield", "frontOnly":[4,8,12,13], "hands":"partition"},
+  {"id":"Daniya",      "label":"达妮娅",           "route":"Pilot",    "game":"WutheringWaves"},
+  {"id":"Demo59",      "label":"Demo59",          "route":"Preset",   "game":"WutheringWaves", "hands":"partition"},
+  {"id":"EndminF",     "label":"女管理员",         "route":"Style",    "game":"Endfield"},
+  {"id":"Etra",        "label":"埃特拉",           "route":"Style",    "game":"Endfield"},
+  {"id":"Evelyn",      "label":"伊芙琳",           "route":"Zenless",  "game":"Zenless", "hands":"ordered"},
+  {"id":"Lacrimosa",   "label":"安魂曲",           "route":"Style",    "game":"Neverness", "dawn":true, "hands":"projected"},
+  {"id":"Lumine",      "label":"萤·元素战争",      "route":"Style",    "game":"Genshin", "veil":"auto", "hands":"ordered"},
+  {"id":"Luxier",      "label":"露希尔",           "route":"Private",  "game":"WutheringWaves", "hands":"ordered"},
+  {"id":"Maple",       "label":"枫糖",             "route":"Private",  "game":"", "dawn":true, "hands":"ordered", "composite":"PremulRGB", "grounding":{"root":0.096, "sole":0.057}},
+  {"id":"Perlica",     "label":"佩丽卡·晨曦",      "route":"Pilot",    "game":"", "dawn":true, "actions":true},
+  {"id":"Seed",        "label":"席德",             "route":"Zenless",  "game":"Zenless", "hands":"ordered"},
+  {"id":"ShigureKira", "label":"时雨绮罗",         "route":"Style",    "game":"Honkai3", "hands":"ordered"},
+  {"id":"Stelle",      "label":"星·开拓者",        "route":"Style",    "game":"StarRail", "hands":"partition"},
+  {"id":"Topaz",       "label":"托帕",             "route":"Style",    "game":"StarRail", "hands":"ordered"},
+  {"id":"VillV",       "label":"维尔薇",           "route":"Style",    "game":"Honkai3", "hands":"ordered"},
+  {"id":"Xingjie",     "label":"星姐",             "route":"Private",  "game":"", "dawn":true, "hands":"renumbered", "composite":"PremulRGB"},
+  {"id":"Yvonne",      "label":"伊冯",             "route":"Style",    "game":"Endfield", "dawn":true, "coat":true, "veil":"authored", "inkGuide":true, "hands":"seams", "fixBounds":true, "spring":{"id":"chest","name":"胸部摆动强度","prefix":"Chest_","value":1,"max":8}}
+]
