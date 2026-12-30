@@ -13,7 +13,7 @@ using Plugin=CharacterBridge.WorkshopRuntime;
 namespace CharacterBridge {
 // One live view of the original config entries. JSON and local modules can
 // register after startup. Neither the UI nor the input layer owns their values.
-internal sealed class StudioPanel:IDisposable {
+internal sealed partial class StudioPanel:IDisposable {
  const float MinScale=.5f,DefaultScale=.8f;
  internal static void BindStudio(ConfigFile file,Action show,out ConfigEntry<float> opacity,out ConfigEntry<float> scale,out ConfigEntry<KeyboardShortcut> shortcut){
   var button=new Plugin.ConfigurationManagerAttributes{Browsable=true,Category="角色工坊",DispName="分组设置",Order=101,
@@ -52,7 +52,11 @@ internal sealed class StudioPanel:IDisposable {
  internal bool AllowBackground=>background.Value;
  internal bool Typing=>Editing||searchFocused;
  bool searchFocused;
- internal bool Capturing=>dragWindow||resize||dragSide||dragBar||alphaDrag||zoomDrag||sliding!=null;
+#if CB_IL2CPP
+ internal bool Capturing=>heldList!=null||expressionDrag!=null||dragWindow||resize||dragSide||dragBar||alphaDrag||zoomDrag||sliding!=null;
+#else
+ internal bool Capturing=>heldList!=null||dragWindow||resize||dragSide||dragBar||alphaDrag||zoomDrag||sliding!=null;
+#endif
  internal bool Contains(Vector2 point)=>Layout(Screen.width,Screen.height).rect.Contains(point);
  bool resize,find,mini;
  Vector2 miniAnchor;
@@ -74,8 +78,16 @@ internal sealed class StudioPanel:IDisposable {
  bool zoomDrag;
  Font font;
  GUIStyle label,field;
- public bool EditingRole(string label)=>!closing&&!choosing&&page==label;
+ public bool EditingRole(string label)=>!closing&&!choosing&&page==label
+#if CB_IL2CPP
+ &&!assigning
+#endif
+ ;
+#if CB_IL2CPP
+ public bool Editing=>expressionTyping||binding!=null||editing!=null;
+#else
  public bool Editing=>binding!=null||editing!=null;
+#endif
  public bool Visible=>!closing||phase>0;
  static readonly CultureInfo Invariant=CultureInfo.InvariantCulture;
  static Color Hex(uint h)=>new Color(((h>>16)&255)/255f,((h>>8)&255)/255f,(h&255)/255f);
@@ -106,6 +118,9 @@ internal sealed class StudioPanel:IDisposable {
   if(known==cfg.Count&&knownControls==Plugin.ControlVersion)return;
   knownControls=Plugin.ControlVersion;
   CommitNumber();CancelInput();
+  #if CB_IL2CPP
+  manualRows.Clear();
+#endif
   known=cfg.Count;rows.Clear();pages.Clear();counts.Clear();switches.Clear();pages.Add(Common);
   foreach(var pair in (IEnumerable<KeyValuePair<ConfigDefinition,ConfigEntryBase>>)cfg){
    var e=pair.Value;
@@ -125,9 +140,17 @@ internal sealed class StudioPanel:IDisposable {
    if((place.tab=="专属"||place.topic=="其他"||e.Definition.Section.StartsWith("Role.",StringComparison.Ordinal))&&
       item.original!=place.topic&&item.original!=place.tab)item.path+="  /  "+item.original;
    item.haystack=item.path+" "+place.aliases+" "+item.original+" "+item.title+" "+e.Definition.Key+" "+item.help+(place.advanced?" 进阶 高级":"");
+   #if CB_IL2CPP
+   if(place.tab=="表情"&&place.topic!="默认"&&Libraries?.ContainsKey(scope)==true){
+    manualRows.Add(item);continue;
+   }
+#endif
    if(!counts.ContainsKey(scope)){counts[scope]=0;if(scope!=Common)pages.Add(scope);}
    counts[scope]++;rows.Add(item);
   }
+#if CB_IL2CPP
+  if(editor!=null)CollectManual();
+#endif
   pages.Sort((a,b)=>a==b?0:a==Common?-1:b==Common?1:a==active?-1:b==active?1:string.CompareOrdinal(a,b));
   if(!pages.Contains(page))page=Common;
   Rebuild();
@@ -202,14 +225,12 @@ internal sealed class StudioPanel:IDisposable {
   if(shown.Count==0&&advancedCount>0&&!advanced){advanced=true;Filter();return;}
   if(advanced&&shown.Count==advancedCount)advancedCount=0;
   if(quick)shown.Sort((a,b)=>a.place.quick.CompareTo(b.place.quick));
-  int visible=shown.Count;
   tip=quick?"常用设置是其他分组的快捷入口，调整后同步生效。":
       onlyChanged?"显示已更改的设置，包含进阶项。点击重置可恢复单项默认值。":
       terms.Length>0?"搜索包含进阶项，可用空格组合关键词。按 Esc 清空。":
       group==All?"已列出当前页面的所有设置，包含进阶项。":
       advancedCount>0&&!advanced?"另有 "+advancedCount+" 项进阶设置"+(advancedChanged>0?"，其中 "+advancedChanged+" 项已更改":"")+"。":
       "点击数值可直接输入，橙线表示已更改。";
-  tip="显示 "+visible+" / "+scoped.Count+" 项     ·     "+tip;
   goal=scroll=0;slide=1;
  }
  public void Step(float dt){
@@ -223,6 +244,9 @@ internal sealed class StudioPanel:IDisposable {
    float end=flag.Value?1:0;
    switches[row]=switches.TryGetValue(row,out var old)?Mathf.Lerp(old,end,t):end;
   }
+  #if CB_IL2CPP
+  if(editor==null)
+#endif
   if(onlyChanged&&sliding==null&&editing==null&&shown.Any(item=>!item.Changed))Filter();
   if(dirty&&(saveIn-=dt)<=0&&!Capturing)Flush();
  }
@@ -245,14 +269,23 @@ internal sealed class StudioPanel:IDisposable {
   }
  }
  internal void EndPointerDrag(){
+  heldList=null;
   dragWindow=dragBar=dragSide=alphaDrag=zoomDrag=resize=false;sliding=null;dragChannel=-1;
+#if CB_IL2CPP
+  expressionDrag=null;
+#endif
  }
  public void CancelInput(){
   EndPointerDrag();find=searchFocused=focusNumber=false;editing=binding=null;
   clearFocus=true;
  }
+#if CB_IL2CPP
+ public void Close(){if(assigning){ModelHome(false);return;}if(editor!=null){ExitEditor();return;}CommitNumber();CancelInput();closing=true;}
+ public void Hide(){assigning=false;ExitEditor(true);CancelInput();closing=true;phase=0;Flush();}
+#else
  public void Close(){CommitNumber();CancelInput();closing=true;}
  public void Hide(){CancelInput();closing=true;phase=0;Flush();}
+#endif
  public void Dispose(){
   Hide();if(font)Object.Destroy(font);font=null;label=field=null;
  }
@@ -491,18 +524,93 @@ internal sealed class StudioPanel:IDisposable {
  internal void MarkActive(string name)=>active=name;
  internal Closet closet;
  internal bool choosing;
- int outfitPage;
+ // Whole rows keep sliders and buttons fully visible at either end.
+ internal sealed class ListWindow {
+  internal int First {get;private set;}
+  float remainder;
+  internal void Reset(){First=0;remainder=0;}
+  internal void Clamp(int count,int rows){
+   First=Math.Min(First,Math.Max(0,count-rows));
+   if(count<=rows)remainder=0;
+  }
+  internal void Reveal(int index,int rows){
+   if(index<0)return;
+   First=Math.Max(index-rows+1,Math.Min(index,First));
+   remainder=0;
+  }
+  internal void Wheel(float delta,int last){
+   if(float.IsNaN(delta)||float.IsInfinity(delta)||last<=0)return;
+   if(delta*remainder<0)remainder=0;
+   remainder+=Math.Max(-12,Math.Min(12,delta));
+   int lines=(int)remainder;
+   remainder-=lines;
+   First=Math.Max(0,Math.Min(last,First+lines));
+   if(First==0&&remainder<0||First==last&&remainder>0)remainder=0;
+  }
+  internal void Seek(float ratio,int last){
+   First=(int)Math.Round(Math.Max(0,Math.Min(1,ratio))*last);
+   remainder=0;
+  }
+ }
+ ListWindow heldList;
+ readonly ListWindow outfits=new ListWindow();
+ int ListStart(ListWindow list,Rect view,int count,int rows){
+  list.Clamp(count,rows);
+  int last=count-rows;
+  if(ev.type==EventType.ScrollWheel&&Over(view)){
+   if(!Capturing&&!closing)list.Wheel(ev.delta.y,last);
+   ev.Use();
+  }
+  if(last<=0)return 0;
+  float thumb=Mathf.Max(26,view.height*rows/count);
+  float travel=view.height-thumb;
+  var track=R(view.xMax-10,view.y,10,view.height);
+  float top=view.y+travel*list.First/last;
+  if(Hit(track)){
+   heldList=list;
+   float at=ev.mousePosition.y-top;
+   barOffset=at>=0&&at<=thumb?at:thumb*.5f;
+   list.Seek((ev.mousePosition.y-view.y-barOffset)/travel,last);
+  }
+  if(heldList==list&&Moving)list.Seek((ev.mousePosition.y-view.y-barOffset)/travel,last);
+  Box(R(track.x+2,track.y,6,track.height),Background,3);
+  Box(R(track.x+2,top,6,thumb),heldList==list||Over(track)?Mint:Soft,3,true);
+  return list.First;
+ }
+ string hintText;
+ float hintSince;
+ void Hint(Rect area,string value){
+  if(Over(area))help=value;
+ }
+ void DrawHint(float w,float h){
+  if(ev.type!=EventType.Repaint)return;
+  string next=Capturing||closing||!Over(R(0,0,w,h))?null:help;
+  float now=Time.realtimeSinceStartup;
+  if(next!=hintText){hintText=next;hintSince=now;return;}
+  if(string.IsNullOrEmpty(next)||now-hintSince<.32f)return;
+  var p=ev.mousePosition;
+  float width=Mathf.Clamp(Measure(next,13)+26,104,340);
+  label.wordWrap=true;
+  try{
+   float height=Mathf.Min(h-18,label.CalcHeight(new GUIContent(next),width-24)+18);
+   float x=Mathf.Clamp(p.x+14,8,w-width-8);
+   float y=p.y+21+height<h-8?p.y+21:Mathf.Max(8,p.y-height-13);
+   Box(R(x-1,y-1,width+2,height+2),Track,7,true);
+   Box(R(x,y,width,height),new Color(.05f,.085f,.125f,1),6,true);
+   Text(R(x+12,y+8,width-24,height-16),next,White,13);
+  }finally{label.wordWrap=false;}
+ }
+
  internal void Chosen(string label){
   active=label;
   if(choosing&&pages.Contains(label))SelectPage(label);
  }
  bool voiceTab;
  void ShowCloset(float x,float width){
-  const int perPage=6;
-  help="只影响本机外观。装备仍在原槽位，手持武器、第一人称和其他玩家不受影响。";
+  const int visibleOutfits=6;
   Text(R(x,15,width-275,36),voiceTab?"切换语音":"切换角色 / 显示装备",White,22,TextAnchor.MiddleLeft,true);
   if(Button(R(x+width-246,16,95,33),voiceTab?"切换角色":"切换语音")&&!closet.busy){
-   voiceTab=!voiceTab;outfitPage=0;
+   voiceTab=!voiceTab;outfits.Reset();
    if(voiceTab)closet.voices?.Invoke(null);else closet.refresh?.Invoke();
   }
   var rows=voiceTab?closet.sounds:closet.rows;
@@ -510,14 +618,13 @@ internal sealed class StudioPanel:IDisposable {
   if(Button(R(x+width-38,16,38,33),"×"))Close();
   Text(R(x,54,width-114,28),(voiceTab?closet.voiceMessage:closet.message)??"",Mint,14);
   if(Button(R(x+width-103,54,103,28),"刷新列表")&&!closet.busy){if(voiceTab)closet.voices?.Invoke(null);else closet.refresh?.Invoke();}
-  Text(R(x,88,width,23),voiceTab?"只修改当前 PMC 的声音，切换角色时会保留。":"整套替换头部、上衣、手套和下装，保留语音与装备。",Soft,13);
-  int count=rows.Count,last=Math.Max(0,(count-1)/perPage);
-  outfitPage=Mathf.Clamp(outfitPage,0,last);
-  if(ev.type==EventType.ScrollWheel&&Over(R(x,112,width,296))){
-   outfitPage=Mathf.Clamp(outfitPage+Math.Sign(ev.delta.y),0,last);ev.Use();
-  }
-  for(int j=0;j<perPage&&outfitPage*perPage+j<count;j++){
-   var item=rows[outfitPage*perPage+j];float y=119+j*47;
+  int count=rows.Count;
+  Text(R(x,88,width,23),voiceTab?"角色语音":"角色套装",Soft,13);
+  Hint(R(x,80,width,32),voiceTab?"只修改当前 PMC 的声音，切换角色后保留。":"替换头部、上衣、手套和下装，保留语音与装备。");
+  int start=ListStart(outfits,R(x,112,width,289),count,visibleOutfits);
+  if(count>visibleOutfits)width-=15;
+  for(int j=0;j<visibleOutfits&&start+j<count;j++){
+   var item=rows[start+j];float y=119+j*47;
    bool ok=!closet.busy&&string.IsNullOrEmpty(item.reason);
    var row=R(x,y,width,41);
    Box(row,item.current?Active:Over(row)&&ok?Hover:Card,7);
@@ -531,11 +638,8 @@ internal sealed class StudioPanel:IDisposable {
    }else if(Button(R(x+width-106,y+5,98,31),item.current?"刷新预览":"整套换上",!item.current))closet.apply?.Invoke(item.id);
   }
   if(count==0)Text(R(x,159,width,42),voiceTab?"暂无可用语音":"尚未载入角色包",Soft,15,TextAnchor.MiddleCenter);
-  Text(R(x,404,260,31),"共 "+count+(voiceTab?" 种":" 套")+"     ·     第 "+(outfitPage+1)+" / "+(last+1)+" 页",Soft,13);
-  if(last>0){
-   if(Button(R(x+width-174,403,82,31),"上一页")&&outfitPage>0)outfitPage--;
-   if(Button(R(x+width-82,403,82,31),"下一页")&&outfitPage<last)outfitPage++;
-  }
+  if(count>visibleOutfits)width+=15;
+  Text(R(x,404,260,31),"共 "+count+(voiceTab?" 种语音":" 套外观"),Soft,13);
   Box(R(x,447,width,1),Track,0);
   bool hide=closet.all.Value,worn=closet.worn.Value&&!hide;
   if(Button(R(x+width-414,461,131,35),worn?"恢复分项设置":"装备幻化",worn)){
@@ -546,7 +650,8 @@ internal sealed class StudioPanel:IDisposable {
    Set(closet.all,false);Set(closet.worn,false);foreach(var slot in closet.slots)Set(slot,false);
   }
   if(Button(R(x+width-143,461,143,35),hide?"取消全部隐藏":"一键隐藏装备",true))Set(closet.all,!hide);
-  Text(R(x,499,width,26),hide?"已隐藏全部装备。再次点击恢复分项设置，点击部位也可单独显示。" :worn?"仅隐藏穿戴，保留武器。再次点击恢复分项设置。":"点击部位切换显示状态，设置会自动保存。",Soft,13);
+  Text(R(x,499,width,26),hide?"全部隐藏":worn?"隐藏穿戴装备":"按部位显示",Soft,13);
+  Hint(R(x,452,width,76),"只影响本机外观。点击部位单独切换，设置自动保存。装备幻化会保留手持武器。");
   float cell=(width+9)/4;
   for(int j=0;j<closet.slots.Length;j++){
    var setting=closet.slots[j];
@@ -569,6 +674,12 @@ internal sealed class StudioPanel:IDisposable {
   Text(R(64,42,139,17),"CHARACTER BRIDGE",Soft,10);
   bool showSwitch=SelectedRole!=null&&SwitchRole!=null;
   float height=h-(closet==null?268:306)-(showSwitch?42:0);
+#if CB_IL2CPP
+  if(Models!=null){
+   height-=40;
+   if(Button(R(18,74+height+2,w-36,32),"模型工坊",true)){choosing=false;ModelHome(true);}
+  }
+#endif
   var viewport=R(9,74,w-14,height);
   ScrollBar(viewport,pages.Count*43+38,true);
   GUI.BeginGroup(viewport);
@@ -600,7 +711,7 @@ internal sealed class StudioPanel:IDisposable {
   }
   if(closet!=null&&Button(R(18,h-222,w-36,31),choosing?"返回设置":"切换角色 / 显示装备",true)){
    CommitNumber();CancelInput();clearFocus=true;choosing=!choosing;
-   if(choosing){outfitPage=0;closet.refresh?.Invoke();}
+   if(choosing){outfits.Reset();closet.refresh?.Invoke();}
   }
   var pass=R(18,h-184,w-36,31);
   if(Button(pass,AllowBackground?"面板外操作   开":"面板外操作   关",AllowBackground))Set(background,!AllowBackground);
@@ -677,11 +788,19 @@ internal sealed class StudioPanel:IDisposable {
    if(!advanced&&advancedChanged>0)Box(R(r.x+6,r.y+12,5,5),Amber,3,true);
    if(Over(r))help="展开或收起当前分类的精细调整。收起不会重置数值。";
   }
+#if CB_IL2CPP
+  if(group=="表情"&&Libraries!=null&&Libraries.TryGetValue(page,out var library)){
+   if(Button(R(x,y+34,132,32),"表情工坊",true))EnterEditor(library);
+   Text(R(x+148,y+34,w-148,32),$"{library.Keys.Count} 个局部通道   ·   {library.Current.Presets.Count} 个预设   ·   自动触发{(library.Current.Enabled?"已开":"已关")}",Soft,13);
+   return y+75;
+  }
+#endif
   return y+40;
  }
- void Rows(Rect viewport){
+ void Rows(Rect viewport,List<Row> items=null){
+  var entries=items??shown;
   float size=0;string last=null;
-  foreach(var row in shown){
+  foreach(var row in entries){
    if(group!=StudioSection.Quick&&last!=row.path){last=row.path;size+=31;}
    size+=IsTint(row.entry)?139:57;
   }
@@ -689,9 +808,9 @@ internal sealed class StudioPanel:IDisposable {
   GUI.BeginGroup(viewport);
   try{
    float y=-scroll+slide*slide*12;
-   if(shown.Count==0)Text(R(0,20,viewport.width,60),"没有符合条件的设置",Soft,15,TextAnchor.MiddleCenter);
+   if(entries.Count==0)Text(R(0,20,viewport.width,60),"没有符合条件的设置",Soft,15,TextAnchor.MiddleCenter);
    last=null;
-   foreach(var row in shown){
+   foreach(var row in entries){
     if(group!=StudioSection.Quick&&last!=row.path){
      last=row.path;
      if(y+31>=0&&y<viewport.height)Text(R(4,y,viewport.width,29),last,Mint,13,TextAnchor.MiddleLeft,true);
@@ -705,7 +824,15 @@ internal sealed class StudioPanel:IDisposable {
  }
  const float PanelHeight=StudioLayout.Height;
  static float ValidAnchor(float value)=>float.IsNaN(value)?.5f:Mathf.Clamp01(value);
- StudioLayout Layout(float width,float height)=>new StudioLayout(width,height,Zoom,mini?miniAnchor:anchor,18*(1-phase)*(1-phase)*(1-phase),mini);
+ float ExtraWidth {
+  get {
+#if CB_IL2CPP
+   if(editor!=null)return EditorExtra;
+#endif
+   return 0;
+  }
+ }
+ StudioLayout Layout(float width,float height)=>new StudioLayout(width,height,Zoom,mini?miniAnchor:anchor,18*(1-phase)*(1-phase)*(1-phase),mini,ExtraWidth);
  void Place(Vector2 value){
   if(mini){miniAnchor=value;return;}
   anchor=value;Set(anchorX,value.x);Set(anchorY,value.y);
@@ -728,7 +855,7 @@ internal sealed class StudioPanel:IDisposable {
    return;
   }
   if(zoomDrag&&Moving)DragZoom(zoomMatrix.inverse.MultiplyPoint3x4(pointer).x);
-  const float w=StudioLayout.Width,h=PanelHeight;
+  float w=StudioLayout.Width+ExtraWidth,h=PanelHeight;
   var layout=Layout(screenWidth,screenHeight);
   if(resize&&Moving){
    float value=Mathf.Clamp(startZoom+layout.ZoomDelta(pointer-resizeStart),MinScale,1);
@@ -740,11 +867,17 @@ internal sealed class StudioPanel:IDisposable {
   float scale=layout.scale;
   if(clearFocus){GUI.FocusControl(null);clearFocus=false;}
   if(binding!=null)CaptureKey();
+#if CB_IL2CPP
+   if(editor==null&&!assigning)
+#endif
   if(!closing&&ev.type==EventType.KeyDown&&ev.control&&ev.keyCode==KeyCode.F){
    CommitNumber();mini=false;choosing=false;find=true;ev.Use();
   }
   if(ev.type==EventType.KeyDown&&ev.keyCode==KeyCode.Escape){
    if(editing!=null){editing=null;clearFocus=true;}
+#if CB_IL2CPP
+   else if(assigning)ModelHome(false);
+#endif
    else if(choosing)choosing=false;
    else if(search.Length>0){search="";Results();clearFocus=true;}
    else Close();
@@ -757,7 +890,7 @@ internal sealed class StudioPanel:IDisposable {
   }
   if(MouseDown&&binding!=null)binding=null;
   var local=(pointer-position)/scale;
-  if(!closing&&MouseDown&&R(0,0,mini?288:430,65).Contains(local)){
+  if(!closing&&MouseDown&&R(0,0,mini?288:ExtraWidth>0?208:430,65).Contains(local)){
    if(ev.clickCount==2){mini=false;Place(new Vector2(.5f,.5f));Set(zoom,DefaultScale);dragWindow=false;}
    else{dragWindow=true;grab=pointer-position;}
    ev.Use();
@@ -782,6 +915,14 @@ internal sealed class StudioPanel:IDisposable {
     return;
    }
    Box(R(0,0,w,h),Background,13);
+#if CB_IL2CPP
+   if(editor!=null||assigning){
+    if(assigning)DrawModels();else DrawEditor();
+    DrawHint(w,h);
+    if(ev.isMouse||ev.isKey||ev.type==EventType.ScrollWheel)ev.Use();
+    return;
+   }
+#endif
    Sidebar(h);
    float x=230,width=w-x-21;
    if(choosing)ShowCloset(x,width);
@@ -796,9 +937,11 @@ internal sealed class StudioPanel:IDisposable {
    for(int i=0;i<3;i++)Box(R(w-12-i*5,h-12,3,3),Over(corner)||resize?Mint:Soft,1,true);
    for(int i=0;i<2;i++)Box(R(w-12-i*5,h-17,3,3),Over(corner)||resize?Mint:Soft,1,true);
    Box(R(w-12,h-22,3,3),Over(corner)||resize?Mint:Soft,1,true);
-   label.wordWrap=true;
-   Text(R(x+2,h-54,width-28,52),help??tip,Soft,13);
-   label.wordWrap=false;
+   if(!choosing){
+    Text(R(x+2,h-54,width-28,52),"显示 "+shown.Count+" / "+scoped.Count+" 项",Soft,13);
+    Hint(R(x,h-53,width-38,49),tip);
+   }
+   DrawHint(w,h);
    if(zoomDrag){
     GUI.matrix=zoomMatrix;
     Box(R(8,ZoomBar.y-4,250,36),Rail,8,true);

@@ -11,12 +11,25 @@ namespace CharacterBridge {
   public string id,version,sdkVersion,minimumClient,vertexLayout;
   public int packageFormat,renderApi,rigApi,workshopApi;
   public string[] requiredFeatures,optionalFeatures;
+  // Unitless band centre, half-width, rim multiplier and shadow chroma.
+  // Plain data only. No asset paths, shader names or executable callbacks.
+  public const string GearFeature="GearStyle1";
+  public float[] gearStyle;
   [NonSerialized] public string[] unavailable=Array.Empty<string>();
-  static readonly string[] Known={"Portrait","EmbeddedRenderer","RestV2","Lighting3","PMX","RoleSettings"};
+  static readonly string[] Known={"Portrait","EmbeddedRenderer","RestV2","Lighting3","PMX","RoleSettings",GearFeature};
+  public static bool ValidGear(float[] v)=>v!=null&&v.Length==4&&
+    v[0]>=.25f&&v[0]<=.75f&&v[1]>=.01f&&v[1]<=.3f&&
+    v[2]>=0&&v[2]<=2&&v[3]>=0&&v[3]<=.5f;
+  internal bool HasGear=>ValidGear(gearStyle)&&
+    (Array.IndexOf(requiredFeatures??Array.Empty<string>(),GearFeature)>=0||
+     Array.IndexOf(optionalFeatures??Array.Empty<string>(),GearFeature)>=0);
   static Version Number(string text,string field){
    if(text==null||text.Length>40||!Version.TryParse(text,out var n)||n.Build<0)
     throw new InvalidDataException("CB101 invalid "+field+" version");
    return new Version(n.Major,n.Minor,n.Build,Math.Max(0,n.Revision));
+  }
+  public static string HigherMinimum(string verified,string requested){
+   return Number(requested,"client")>Number(verified,"client")?requested:verified;
   }
   public static PackageContract Create(string id,string[] features){
    return new PackageContract{id=id,packageFormat=BridgeRelease.Contract,version="1.0.0",
@@ -67,11 +80,16 @@ namespace CharacterBridge {
     if(!Known.Contains(feature))throw new InvalidDataException("CB107 missing required feature "+feature);
    if(m.vertexLayout!=(m.requiredFeatures.Contains("RestV2")?"RestColor32F":"BindUV4"))
     throw new InvalidDataException("CB114 inconsistent vertex layout");
-   m.unavailable=m.optionalFeatures.Except(Known).ToArray();
+   if(m.gearStyle!=null&&m.gearStyle.Length!=0&&!m.HasGear)
+    throw new InvalidDataException("CB115 undeclared or invalid GearStyle1 vector");
+   if(m.requiredFeatures.Contains(GearFeature)&&!m.HasGear)
+    throw new InvalidDataException("CB108 declared feature missing from role "+GearFeature);
+   m.unavailable=m.optionalFeatures.Where(f=>!Known.Contains(f)||f==GearFeature&&!m.HasGear).ToArray();
    return m;
   }
   public void VerifyFeatures(IEnumerable<string> actual){
    var features=new HashSet<string>(actual);
+   if(HasGear)features.Add(GearFeature);
    foreach(var name in requiredFeatures)if(!features.Contains(name))
     throw new InvalidDataException("CB108 declared feature missing from role "+name);
    if(features.Contains("RestV2")&&!requiredFeatures.Contains("RestV2"))

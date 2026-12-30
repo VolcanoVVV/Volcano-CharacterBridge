@@ -23,6 +23,32 @@ MORPHS = {
 }
 
 
+# Optional vertex morphs only. Exact aliases, never curve_ copies or gaze tracks.
+MORPHS.update({
+    'C_glabella_up_pose': ('browInnerUp', '眉心上提'),
+    'C_glabella_down_pose': ('眉心下压',),
+    'C_nose_wrinkler_pose': ('皱鼻',),
+    'cheekPuff': ('ぷくー', '鼓腮'),
+    'mouthPucker': ('撅嘴',), 'mouthFunnel': ('拢唇',),
+})
+for name in ('jaw_up', 'jaw_back', 'jaw_forward', 'jaw_left', 'jaw_right',
+             'mouth_up', 'mouth_down', 'phoneme_mbp', 'phoneme_fv', 'phoneme_ch',
+             'tongue_up', 'tongue_down', 'tongue_back', 'tongue_forward'):
+    MORPHS[name + '_pose'] = (name, 'tongueOut') if name == 'tongue_forward' else (name,)
+for side, end in (('L_', 'Left'), ('R_', 'Right')):
+    for name, alias in {
+        'brow_up': 'browOuterUp', 'brow_down': 'browDown', 'brow_squeeze_in': '',
+        'wide': 'eyeWide', 'squeeze': 'eyeSquint', 'squint_inner': '',
+        'cheek_up': 'cheekSquint', 'nose_wrinkler': 'noseSneer',
+        'smile': 'mouthSmile', 'frown': 'mouthFrown', 'lip_corner_wide': 'mouthStretch',
+        'lip_corner_narrow': '', 'upper_lip_raiser': 'mouthUpperUp', 'upper_lip_lower': '',
+        'lower_lip_up': '', 'lower_lip_down': 'mouthLowerDown',
+        'lip_press': 'mouthPress', 'dimple': 'mouthDimple',
+    }.items():
+        MORPHS[side + name + '_pose'] = (alias + end,) if alias else ()
+    MORPHS[side + 'upper_lid_pose'] = (side + 'upperLidDown_pose',)
+    MORPHS[side + 'lower_lid_pose'] = (side + 'lowerLidUp_pose',)
+
 def token(name):
     name = unicodedata.normalize('NFKC', name).casefold().strip()
     return re.sub(r'[\s_.-]', '', name.removeprefix('mixamorig:'))

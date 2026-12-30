@@ -1,5 +1,7 @@
 # 0.8.28 制作工具验证报告
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/Verification.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 验证环境为 Windows、PowerShell 7、Blender 5.3、Unity 2022.3.43f1 D3D11、.NET 10、SPT 4.1.6 及 WTT-ServerCommonLib 3.0.8。
 
 两次构建均从独立目录导出。Nova01 同时编译了可选 Fika 扩展。Mira02 以私有渲染器重打包并验证 F12 参数定义。仅保留统计数字，未附带原始角色资产、个人配置及测试服务器。

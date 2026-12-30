@@ -121,6 +121,20 @@ internal sealed partial class OverviewRuntime
     }
 
     [IgnoreAutoPatch]
+    sealed class BridgePlayerRegisteredPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.DeclaredMethod(typeof(GameWorld),"RegisterPlayer",[typeof(IPlayer)]);
+        [PatchPostfix]
+        static void Postfix()
+        {
+            var current=listener;
+            if(current!=null && current.mainThread==System.Environment.CurrentManagedThreadId)
+                current.QueueSpawn();
+        }
+    }
+
+    [IgnoreAutoPatch]
     sealed class BridgePlayerDeathPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod() =>

@@ -22,6 +22,10 @@ public abstract class RoleModule {
  }
  public static RoleModule Find(string id)=>id!=null&&installed.TryGetValue(id,out var m)?m:null;
  public virtual void Configure(Profile p){}
+ // Optional visible-light skin treatment. Read once per receiver.
+ // x: lift (0 disables), y: warmth, z: fill on downward normals, w: rose.
+ // The default leaves the face and body on the original light curve.
+ public virtual Vector4 LowLightSkin=>default;
  // Only an installed local extension can opt in. No callback or path comes from a server bundle.
  public virtual string LocalParameters=>null;
  public virtual void SetParameter(string key,float value){}

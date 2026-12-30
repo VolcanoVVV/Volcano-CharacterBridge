@@ -1,5 +1,7 @@
 # 鸣潮 Shader 2.5 · 制作与验收
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E9%B8%A3%E6%BD%AEShader2.5.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用平台为 Windows D3D11、Unity 2022.3.43f1 Built-in。2.5 是着色器版本号。
 
 ## SDK 制作下一位角色

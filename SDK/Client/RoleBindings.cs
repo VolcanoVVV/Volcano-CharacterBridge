@@ -63,7 +63,13 @@ public sealed partial class Plugin {
    BindEquipment(cfg,id,role?.label??id);
    BindHands(cfg,id,role?.label??id);
 #endif
-   if(role==null)return;
+   if(role==null){
+#if CB_IL2CPP
+    // Legacy display-only packs may supply a face without a settings asset.
+    BindFace(cfg,id,new RoleSettings{label=id},mesh);
+#endif
+    return;
+   }
    BindEyeTiming(cfg,id,role);
    string title=role.label;
    ConfigEntry<float> Slider(string section,string key,string name,string group,string description,float value,float min,float max,bool percent,int order){

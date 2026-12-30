@@ -1,5 +1,7 @@
 # 环境接口维护手册与开发复盘
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/EnvironmentMaintenance.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 ## 分工和接入
 
 1. 4.1debug 的采集在 Client/PresentationLayer.cs。每 0.25 秒读取 WeatherCurve、RainController.State 和 Seasons.Controller。冬季实际降水状态优先，状态不可用时用冬季枚举兜底。早春与风暴不得仅看温度。降水曲线共用，地面积雪是另外的输入。没有季节数据时不可把地面零值当作实测。未知温度默认 10 摄氏度，未知天气不累计积雪。

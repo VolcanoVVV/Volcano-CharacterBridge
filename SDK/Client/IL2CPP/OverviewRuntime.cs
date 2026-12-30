@@ -130,6 +130,7 @@ internal sealed partial class OverviewRuntime : IDisposable
         Listen<BridgeSkinChangedPatch>();
         Listen<BridgeViewChangePatch>();
         Listen<BridgePlayerDeathPatch>();
+        Listen<BridgePlayerRegisteredPatch>();
         Listen<BridgeBodyReleasePatch>();
         Listen<BridgeWorldReleasePatch>();
         log("Portrait cameras active, player roster enabled, skin notifications=" + notifications);
@@ -153,6 +154,7 @@ internal sealed partial class OverviewRuntime : IDisposable
     {
         Enqueue(__instance);
         BodyEnded(__instance);
+        if(listener!=null && listener.mainThread==Environment.CurrentManagedThreadId)listener.QueueSpawn();
     }
     static void PlayerEnded()
     {
@@ -174,7 +176,7 @@ internal sealed partial class OverviewRuntime : IDisposable
         var current = listener;
         if (current != null && current.mainThread == Environment.CurrentManagedThreadId && current.players.IsWorld(__instance))
         {
-            try { current.StopSpeech(); current.StopBodies(); current.rendering.Workshop?.ClearHands(); }
+            try { current.ClearModels(); current.StopSpeech(); current.StopBodies(); current.rendering.Workshop?.ClearHands(); }
             catch (Exception error) { current.log("Player cleanup: " + error); }
             finally { current.players.End(__instance); }
         }
@@ -370,6 +372,7 @@ internal sealed partial class OverviewRuntime : IDisposable
             var optic = primary ? null : manager?.OpticCameraManager;
             scope = !primary && optic != null && camera == optic.Camera;
             if (!primary && !scope) return false;
+            if (scope) OverviewMotion.Lens.Observe(camera,Time.frameCount);
             if (rendering.FollowSensors)
             {
                 var effect = primary ? manager?.EffectsController : null;
@@ -394,16 +397,16 @@ internal sealed partial class OverviewRuntime : IDisposable
 
     private void Before(Camera camera)
     {
-        if (!subscribed || scanning || !camera) return;
+        if (!subscribed || scanning || !camera || camera==expressionLens) return;
         scanning = true;
         try
         {
             worldCamera = PlayerCamera(camera, out bool primary);
             var provider = rendering.Workshop?.stage;
-            // Replacement roles are rendered by CharacterBridge in every
-            // primary world camera. Keep the studio fallback active in raids
-            // as well as in the hideout when TOD or native probes are absent.
-            performanceLighting = primary && worldCamera && vision == Portrait.Vision.Visible && players.World;
+            // Studio bypasses the entire scene receiver, including local lights.
+            // Missing TOD is normal indoors and does not imply a preview camera.
+            performanceLighting = rendering.UseWorldStudio(primary && worldCamera && players.InWorld,
+                vision, players.InHideout);
             if (provider != null)
             {
                 provider.RememberView(camera);
@@ -429,8 +432,24 @@ internal sealed partial class OverviewRuntime : IDisposable
             batch.Transient = (comparison?.UsePool(rendering.Transient) ?? rendering.Transient) && (worldCamera || !diagnostic);
             batch.Partition = comparison?.UsePartition(rendering.Partition) ?? rendering.Partition;
             batch.ShadowOverride = comparison?.ShadowOverride;
+            batch.SeparateFields = comparison?.SeparateFields == true;
+            batch.ForceOrbitReplay = comparison?.ReplayOrbit == true;
+            batch.Primary = primary && worldCamera && !performanceLighting && vision == Portrait.Vision.Visible;
+            batch.UnifiedOverride = comparison?.UnifiedOverride;
+            batch.DeferredOverride = comparison?.DeferredOverride;
+            batch.VerifyIncident = comparison?.VerifyIncident == true;
+            batch.CheckRound = comparison?.IncidentRound ?? 0;
             bool shared = !rendering.SharingFailed && (workshop?.UsePortrait2 ?? rendering.Shared);
-            pass.Run(roles, camera, shared ? batch : null, fallback);
+            var observation = workshop?.Ambient;
+            observation?.Before(camera, worldCamera, primary, vision, performanceLighting, players.InHideout, shared);
+            bool recorded = false;
+            try
+            {
+                pass.Run(roles, camera, shared ? batch : null, fallback);
+                BeforeModels(camera,primary);
+                recorded = true;
+            }
+            finally { observation?.EndSubmission(recorded); }
             // A verified host can appear before its asynchronous bundle has
             // finished loading. Hide only those pending hosts for this camera
             // pass. Role.After restores the original visibility after the
@@ -445,7 +464,9 @@ internal sealed partial class OverviewRuntime : IDisposable
 
     private void After(Camera camera)
     {
-        if (!subscribed || !camera) return;
+        if (!subscribed || !camera || camera==expressionLens) return;
+        rendering.Workshop?.Ambient?.After(camera);
+        AfterModels(camera);
         rendering.Workshop?.stage?.AfterCamera(camera);
         if (liftedCamera == camera) RestoreLift();
         RestoreLenses(camera);
@@ -482,6 +503,9 @@ internal sealed partial class OverviewRuntime : IDisposable
         }
     }
 
+    Camera expressionLens;
+    bool WantsExpression(string key) => rendering.Workshop?.EditingLibrary is { } lib && lib.AssetKey==key;
+
     private void Update()
     {
         if (!subscribed) Start();
@@ -489,9 +513,28 @@ internal sealed partial class OverviewRuntime : IDisposable
         inspection.Prepare();
         RestoreLenses();
         RestoreLift();
-        players.Tick();
+        CheckRoster();
+        UpdateModels();
         Drain();
-        if (rendering.Workshop?.Opened == true) DiscoverControls();
+        if (rendering.Workshop?.Opened == true)
+        {
+            if (rendering.Workshop.EditingLibrary is { } lib)
+            {
+                lib.View.World=players.InWorld;
+                string key=lib.AssetKey;
+                if (!roles.ContainsKey(key) && lib.View.Error==null)
+                {
+                    try
+                    {
+                        if (discovery.TryVerified(key,out var stamp) && RoleDiscovery.StillCurrent(key,stamp))
+                            roles.Add(key,new Role(this,key,null,stamp));
+                        else lib.View.Error="未找到可用角色资源";
+                    }
+                    catch (Exception ex) { lib.View.Error="角色资源不可用"; log("Expression model: "+ex.Message); }
+                }
+            }
+            else DiscoverControls();
+        }
         styleDirty = rendering.Refresh();
         environment.Refresh(players.World, rendering);
         if (!players.InWorld) eyeMode = scopeMode = null;
@@ -512,6 +555,7 @@ internal sealed partial class OverviewRuntime : IDisposable
             try { role.Dispose(); } catch (Exception error) { log("Preview release: " + error); }
         }
         expired.Clear();
+        PoseModels();
     }
 
     // Serialize cold catalog loads. The existing camera path can claim that
@@ -573,9 +617,12 @@ internal sealed partial class OverviewRuntime : IDisposable
         StopBodies();
         attempted = centerReady = blockedNetwork = liftFailed = resetWarning = false;
         clearance = null;
+        rendering.Workshop?.Ambient?.Leave();
         environment.Reset();
         eyeMode = scopeMode = null;
+        ClearModels();
         players.Clear();
+        OverviewMotion.Lens.Clear();
         cameraWarning = worldCamera = false;
         batch.Reset();
         rendering.SharingFailed = false;
@@ -594,7 +641,7 @@ internal sealed partial class OverviewRuntime : IDisposable
         resources.Release();
     }
 
-    internal sealed class Role : IDisposable, IPortraitTarget
+    internal sealed partial class Role : IDisposable, IPortraitTarget
     {
         private readonly OverviewRuntime owner;
         private readonly string key;
@@ -691,7 +738,7 @@ internal sealed partial class OverviewRuntime : IDisposable
             shader = CharacterAsset.ResolveDisplay(profile, bundle, owner.resources.Renderer(assets.Addresses), assets);
             owner.rendering.Workshop?.CompatibilityRecord(key, profile.package, null);
             readiness.MarkBound();
-            if (waiting.Count == 0)
+            if (waiting.Count == 0 && !owner.WantsExpression(key) && !owner.NeedsModel(key))
             {
                 owner.rendering.BindRole(profile, null, assets.Avatar.sharedMesh);
                 owner.inspected[key] = file;
@@ -758,7 +805,7 @@ internal sealed partial class OverviewRuntime : IDisposable
                     {
                         try
                         {
-                            var palette = GearPass.Look.From(templates);
+                            var palette = GearPass.Look.From(templates, profile.package);
                             next.HandGear = (camera, arm) => workshop.ShadeHands(camera, arm.Skin,
                                 owner.players.Actor(arm.Skin), effect, palette);
                         }
@@ -806,17 +853,25 @@ internal sealed partial class OverviewRuntime : IDisposable
             var other = owner.worldCamera ? stage : world;
             if (other != null && other.Effect.HasCapture(camera)) other.Effect.Detach(camera);
             long start = FrameTrace.Start();
+            long heap = start != 0 ? FrameTrace.MarkHeap() : 0;
             bool accepted = Current?.Collect(camera) == true;
-            if (FrameTrace.Current is { } trace) trace.Work.Collect += FrameTrace.Since(start);
+            if (FrameTrace.Current is { } trace) {
+                trace.Work.Collect += FrameTrace.Since(start);
+                trace.EndHeap(HeapWindow.Collect, heap);
+            }
             return accepted;
         }
 
         public bool Draw(Camera camera, Portrait.Batch group)
         {
             long start = FrameTrace.Start();
+            long heap = start != 0 ? FrameTrace.MarkHeap() : 0;
             if (Current.World) Current.PerformanceLighting(owner.performanceLighting);
             bool result = Current.Draw(camera, group, owner.vision);
-            if (FrameTrace.Current is { } trace) trace.Work.Draw += FrameTrace.Since(start);
+            if (FrameTrace.Current is { } trace) {
+                trace.Work.Draw += FrameTrace.Since(start);
+                trace.EndHeap(HeapWindow.Draw, heap);
+            }
             return result;
         }
         public void Detach(Camera camera) => Current.Effect.Detach(camera);
@@ -840,6 +895,45 @@ internal sealed partial class OverviewRuntime : IDisposable
             try { stage?.Effect.Detach(camera); world?.Effect.Detach(camera); } catch (Exception cleanup) { owner.log(cleanup.Message); }
         }
 
+        ExpressionView view;
+        void DrawExpression(WorkshopRuntime workshop)
+        {
+            var library=workshop?.EditingLibrary;
+            if (library==null || !string.Equals(library.Role,id,StringComparison.OrdinalIgnoreCase))
+            {
+                view?.Close();
+                view=null;
+                return;
+            }
+            lastUse=Environment.TickCount64;
+            if (view!=library.View) { view?.Close(); view=library.View; }
+            if (!view.Due()) return;
+            try
+            {
+                if (view.Camera==null)
+                {
+                    view.Camera=new ExpressionCamera();
+                    view.Camera.Create(profile,assets.Prefab,shader,file.Crc);
+                    view.Mixer=new ExpressionMixer(library,library.Source);
+                }
+                owner.expressionLens=view.Camera.Lens;
+                if (stage==null && world==null) settings.Sync(view.Camera.Effect);
+                EFT.UI.PlayerProfilePreview menu=null;
+                var source=(view.World?world:stage)?.ExpressionSource(out menu);
+                view.MatchCamera(menu,owner.log);
+                float dt=view.Delta;
+                var face=view.Mixer.Step(dt,true,false,false,false,false);
+                view.Camera.Render(face,source,dt,view.Yaw,view.Pitch,view.Zoom);
+            }
+            catch(Exception ex)
+            {
+                view.Close();
+                view.Error="预览失败，点击重试";
+                owner.log("Expression preview "+key+": "+ex);
+            }
+            finally { owner.expressionLens=null; }
+        }
+
         internal bool Tick()
         {
             if (failed) return Environment.TickCount64 - lastUse < 10000;
@@ -855,7 +949,7 @@ internal sealed partial class OverviewRuntime : IDisposable
                         return true;
                     }
                     waiting.RemoveWhere(static s => !s || !s.gameObject.activeInHierarchy);
-                    if (waiting.Count == 0 && id != null) return false;
+                    if (waiting.Count == 0 && id != null && !owner.WantsExpression(key) && !owner.NeedsModel(key)) return false;
                     Bind();
                     if (settings == null) return false;
                 }
@@ -881,8 +975,12 @@ internal sealed partial class OverviewRuntime : IDisposable
                 {
                     world.Probe = owner.environment.Water;
                     long start = FrameTrace.Start();
+                    long heap = start != 0 ? FrameTrace.MarkHeap() : 0;
                     world.Tick(Time.deltaTime);
-                    if (FrameTrace.Current is { } trace) trace.Work.World += FrameTrace.Since(start);
+                    if (FrameTrace.Current is { } trace) {
+                        trace.Work.World += FrameTrace.Since(start);
+                        trace.EndHeap(HeapWindow.World, heap);
+                    }
                 }
                 if (world != null && (reportedActors != world.Actors || reportedHosts != world.Hosts || reportedHands != world.Hands))
                 {
@@ -897,7 +995,8 @@ internal sealed partial class OverviewRuntime : IDisposable
                     world = null;
                     owner.log("Portrait player released " + key);
                 }
-                if (stage?.Hosts > 0 || world != null) lastUse = Environment.TickCount64;
+                DrawExpression(workshop);
+                if (stage?.Hosts > 0 || world != null || owner.NeedsModel(key)) lastUse = Environment.TickCount64;
                 return Environment.TickCount64 - lastUse < 5000;
             }
             catch (Exception error)
@@ -906,6 +1005,7 @@ internal sealed partial class OverviewRuntime : IDisposable
                 readiness.MarkFailed();
                 lastUse = Environment.TickCount64;
                 owner.rendering.Workshop?.CompatibilityRecord(key, null, error.Message);
+                if (owner.WantsExpression(key)) owner.rendering.Workshop.EditingLibrary.View.Error="预览资源加载失败";
                 owner.Report("Skipped preview " + key + ": " + error);
                 Dispose();
                 return true;
@@ -915,6 +1015,9 @@ internal sealed partial class OverviewRuntime : IDisposable
         public void Dispose()
         {
             RestorePending();
+            owner.DropAsset(this);
+            view?.Close();
+            view=null;
             if (!failed) readiness.Retire();
             var previous = stage;
             stage = null;

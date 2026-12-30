@@ -61,15 +61,56 @@ static class CheckRegistration
                              ["en"] = new LazyLoad<GlobalLocaleDictionary>(() => new(), true) },
             Menu = [], Languages = []
         };
-        var rag = new Trader { Suits = [], Base = null!, Assort = null!, Dialogue = [], QuestAssort = [] };
-        var traders = new TradersTable { ["5ac3b934156ae10c4430e83c"] = rag };
+        const string ragman = "5ac3b934156ae10c4430e83c";
+        var stock = json.Deserialize<List<Suit>>(Input($"database/traders/{ragman}/suits.json"))!;
+        int stockCount = stock.Count;
+        var oldStock = json.Serialize(stock);
+        var rag = new Trader { Suits = stock, Base = null!, Assort = null!, Dialogue = [], QuestAssort = [] };
+        var traders = new TradersTable { [ragman] = rag };
         var registration = new Registration(locales, table, traders, loader);
         int original = native.Count;
         await registration.OnLoadAsync(default);
-        Check(rag.Suits.Count == ids.Length * 2 && native.Count == original + ids.Length * 6, "record counts");
+        Check(rag.Suits.Count == stockCount + ids.Length * 2 && native.Count == original + ids.Length * 6, "record counts");
         Check(table.CustomisationStorage.Count == ids.Length * 3, "default appearances");
         Check(locales.Global.Values.All(t => t.Value?.Count == ids.Length * 18), "locale counts");
 
+        // Check the payload the client receives, not only the server-side objects.
+        // Native suits can intentionally require a different trader.
+        string Offers()
+        {
+            Check(json.Serialize(rag.Suits.Take(stockCount).ToList()) == oldStock, "native suits changed");
+            var wire = json.Serialize(rag.Suits.Skip(stockCount).ToList())!;
+            using var offers = JsonDocument.Parse(wire);
+            var rows = offers.RootElement.EnumerateArray().ToArray();
+            Check(rows.Length == ids.Length * 2, "outfit offer count");
+            foreach (string role in ids)
+            {
+                var file = Path.Combine(mod, "Roles", role, "db", "CustomClothing", role.ToLowerInvariant() + ".json");
+                using var clothes = JsonDocument.Parse(File.ReadAllBytes(file));
+                foreach (var part in clothes.RootElement.EnumerateArray())
+                {
+                    string Text(string key) => part.GetProperty(key).GetString()!;
+                    var row = rows.Single(x => x.GetProperty("_id").GetString() == Text("outfitId"));
+                    string label = role + "/" + Text("type");
+                    Check(row.GetProperty("suiteId").GetString() == Text("suiteId") &&
+                          row.GetProperty("tid").GetString() == Text("traderId"), label + " identity");
+                    var req = row.GetProperty("requirements");
+                    Check(req.TryGetProperty("requiredTid", out var tid) && tid.GetString() == Text("traderId") &&
+                          tid.GetString() == ragman, label + " invalid requiredTid: " + req.GetRawText());
+                    foreach (string key in new[]{"loyaltyLevel", "profileLevel", "standing"})
+                        Check(req.GetProperty(key).GetDouble() == part.GetProperty(key).GetDouble(), label + " " + key);
+                    foreach (string key in new[]{"skillRequirements", "questRequirements", "achievementRequirements"})
+                        Check(req.GetProperty(key).ValueKind == JsonValueKind.Array, label + " " + key);
+                    var payment = req.GetProperty("itemRequirements").EnumerateArray().Single();
+                    Check(payment.GetProperty("type").GetString() == "ItemRequirement" &&
+                          payment.GetProperty("_tpl").GetString() == Text("currencyId") &&
+                          payment.GetProperty("count").GetDouble() == part.GetProperty("price").GetDouble(), label + " payment");
+                }
+            }
+            return wire;
+        }
+        var initialOffers = Offers();
+        Console.WriteLine($"PASS {stockCount} native suits unchanged, {ids.Length * 2} serialized custom offers with valid trader and payment");
         int expected = 0;
         foreach (var id in ids)
         {
@@ -92,16 +133,17 @@ static class CheckRegistration
         Console.WriteLine("Testing duplicate registration, expect one CB701 rejection per role");
         int records = table.Customization.Count;
         await registration.OnLoadAsync(default);
-        Check(table.Customization.Count == records && rag.Suits.Count == ids.Length * 2 &&
+        Check(table.Customization.Count == records && rag.Suits.Count == stockCount + ids.Length * 2 &&
             loader.GetBundles().Count == expected, "duplicate registration changed state");
+        Check(initialOffers == Offers(), "duplicate registration changed purchase requirements");
         Console.WriteLine("PASS duplicate registration rejected without changes");
         var callbacks = new SPTarkov.Server.Core.Callbacks.BundleCallbacks(new HttpResponseUtil(json, null!), loader);
         File.WriteAllText("../manifest.json", await callbacks.GetBundles("/singleplayer/bundles", null!, default));
         Console.WriteLine($"PASS {expected} SPT bundles with CRC, size and dependencies");
-        await VerifyWorkshop(json, config, table, ids);
+        await VerifyWorkshop(json, config, table, traders, ids);
     }
 
-    static async Task VerifyWorkshop(JsonUtil json, CoreConfig config, TemplateTable table, string[] ids)
+    static async Task VerifyWorkshop(JsonUtil json, CoreConfig config, TemplateTable table, TradersTable traders, string[] ids)
     {
         Directory.CreateDirectory("user/profiles");
         var saves = new SaveServer(new FileUtil(), [], json, new HashUtil(null!), null!, null!, null!, config);
@@ -119,9 +161,36 @@ static class CheckRegistration
             return (string)await router.HandleStaticAsync("/characterbridge/v1/workshop", request, session, "");
         }
 
+        var helper = new SPTarkov.Server.Core.Helpers.Profile.ProfileHelper(
+            null!, table, null!, null!, saves, null!, null!, null!, null!);
+        var controller = new SPTarkov.Server.Core.Controllers.CustomizationController(
+            null!, table, null!, traders, null!, saves, null!, helper, null!, null!);
+        var clothing = new SPTarkov.Server.Core.Callbacks.CustomizationCallbacks(
+            controller, saves, new HttpResponseUtil(json, null!));
+        const string ragman = "5ac3b934156ae10c4430e83c";
         foreach (string side in new[] { "Usec", "Bear" })
         {
             pmc.Info.Side = side;
+            string? previous = null;
+            string url = $"/client/trading/customization/{ragman}/{side.ToLowerInvariant()}/offers";
+            var expected = ids.SelectMany(id => new[]{1, 5}.Select(slot =>
+                table.Customization.Values.Single(x => x.Name == $"CB_{id}_{slot}")))
+                .Where(x => x.Properties!.Side!.Contains(side)).ToArray();
+            for (int visit = 0; visit < 10; visit++)
+            {
+                string response = await clothing.GetTraderSuits(url, null!, session);
+                using var payload = JsonDocument.Parse(response);
+                var offers = payload.RootElement.GetProperty("data").EnumerateArray().ToArray();
+                Check(previous == null || previous == response, side + " unstable clothing response");
+                previous = response;
+                foreach (var suit in expected)
+                {
+                    var offer = offers.Single(x => x.GetProperty("suiteId").GetString() == suit.Id.ToString());
+                    Check(offer.GetProperty("requirements").GetProperty("requiredTid").GetString() == ragman,
+                          side + " missing requiredTid for " + suit.Name);
+                }
+            }
+            Console.WriteLine($"PASS {side} 10 SPT GetTraderSuits responses stable, {expected.Length} custom offers exactly once");
             using var list = JsonDocument.Parse(await Send("list", ""));
             string voice = list.RootElement.GetProperty("voices")[0].GetProperty("id").GetString()!;
             Check(await Send("voice", voice, "wrong") == "PROFILE", "wrong profile");

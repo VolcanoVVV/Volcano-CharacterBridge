@@ -21,6 +21,9 @@ public sealed partial class Plugin {
   void BindFace(ConfigFile cfg,string id,RoleSettings role,Mesh mesh){
    if(ReferenceEquals(mesh,null)||!mesh)return;
    face=new FacePose(mesh,performance);
+#if CB_IL2CPP
+   face.AddPaint();
+#endif
    ConfigurationManagerAttributes Meta(string group,string label,int order,bool percent=false)=>
     new ConfigurationManagerAttributes{Category=role.label,DispName=group+"●"+label,Order=order,ShowRangeAsPercent=percent};
    string area="Face."+id;
@@ -49,7 +52,11 @@ public sealed partial class Plugin {
    }
    int order=86;
    foreach(var c in face.channels){
-    parts.Add(Number(c.key,c.group,c.title,0,0,1,order--,"仅调整该局部。可与组合表情叠加，0 恢复该项。",true));
+    string help=c.key=="upperShadow"?"沿眼睛下缘压暗上半脸，可和表情、语音叠加。":
+     c.key=="emptyIris"?"100% 时以渐变覆盖虹膜和高光，需要可识别的虹膜区域。":
+     c.key=="irisHue"?"0% 自动匹配左右眼原色。调高可手动指定色相，约 13% 为紫色。":
+     "仅调整该局部。可与组合表情叠加，0 恢复该项。";
+    parts.Add(Number(c.key,c.group,c.title,0,0,1,order--,help,true));
    }
    var clear=new List<ConfigEntry<float>>(parts);
    if(performance!=null)for(int i=0;i<stage.Length;i++)
@@ -75,10 +82,12 @@ public sealed partial class Plugin {
   void SyncFace(){
    if(face==null)return;
    bool any=false;
+   face.skipNative=true;
    for(int i=0;i<parts.Count;i++){
     var c=face.channels[i];float v=parts[i].Value;
     c.value=float.IsNaN(v)||float.IsInfinity(v)?0:Mathf.Clamp01(v);
     any|=c.value>.0001f;
+    if(c.value>0&&c.morph<0&&c.shape>=0)face.skipNative=false;
    }
    if(performance!=null){
     any|=performance.Get("weight")>.0001f;

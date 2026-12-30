@@ -1,5 +1,7 @@
 # 终末地 Shader 2.5
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader2.5.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 本模块供 Unity 2022.3.43f1、Windows D3D11 的 CharacterBridge 源码 SDK 使用。升级只对第二代的「混合光照/明日方舟：终末地」生效。已有角色和其他游戏配方默认保留原渲染。无需安装新的后处理、全屏相机或独立客户端插件。
 
 ## 从现有配方制作

@@ -33,21 +33,40 @@ internal sealed class OverviewOptics : IDisposable {
         catch (Exception error) { Disable(error); }
     }
 
+#if CB_IL2CPP
+    bool painted;
+    internal void ApplyExpressionPaint(FacePose face,float gain){
+        bool apply=gain>0 && face?.HasPaint==true;
+        if(apply)face.Paint(portrait,rig.Skin,gain);
+        else if(painted)portrait.SetExpressionPaint(rig.Skin,0,0,0);
+        painted=apply;
+    }
+    internal void PauseInput() {
+        if (live == null) return;
+        live.Dispose();
+        live = null;
+    }
+    internal void Prepare(float dt, Presentation animation, ExpressionMixer expressions = null) {
+#else
     internal void Prepare(float dt, Presentation animation) {
+#endif
         var input = EyeSignals.Rest;
         input.preview = rig.Preview;
 #if CB_IL2CPP
-        if (!input.preview && driver != null && driver.Enabled) {
+        expressions?.Refresh();
+        bool shot = false;
+        if (!input.preview && (driver?.Enabled == true || expressions?.Active == true)) {
             var player = PlayerOwner?.Invoke(rig.Drivers[0]);
             if (live == null || live.Player != player) {
                 live?.Dispose();
+                // Initial activation may itself be a pending idle request.
+                if (live != null) expressions?.Reset();
                 live = new PlayerEyes(player, report);
             }
-            input = live.Read();
-        } else if (live != null) {
-            live.Dispose();
-            live = null;
-        }
+            input = live.Read(expressions?.Listen == true ? expressions.Library : null, out shot, driver?.Enabled == true, expressions?.Requested ?? FaceState.None);
+        } else PauseInput();
+        if (expressions != null)
+            animation.Face = expressions.Step(dt, input.preview, input.aiming, shot, input.sprinting, input.damage > 0, live?.State ?? FaceState.None);
 #endif
         Prepare(dt, animation, input);
     }

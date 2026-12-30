@@ -7,6 +7,7 @@ internal sealed partial class WorkshopRuntime
 {
     internal sealed partial class RoleBindings
     {
+        internal FacePose FaceControls { get { SyncFace(); return face; } }
         // Only the optional Dance module can supply animation tracks for this policy.
         static bool HasDanceControls => BridgePlugin.Workshop?.stage != null;
         ConfigEntry<float> bodySize;
@@ -56,6 +57,7 @@ internal sealed class PortraitRoleSettings
     readonly Material[] materials;
     readonly OpticsConfiguration optics;
     readonly WorkshopRuntime.RoleBindings bindings;
+    readonly ExpressionLibrary expressions;
     internal EyeSettings Eyes => optics.Values;
     internal float Size => bindings.Size;
     internal bool Editing;
@@ -74,6 +76,8 @@ internal sealed class PortraitRoleSettings
             optics = new OpticsConfiguration(file, profile);
             bindings = new WorkshopRuntime.RoleBindings(file, profile.id, profile.art.role, mesh);
             bindings.BindContact(file, profile, mesh);
+            if (config.Workshop != null && bindings.FaceControls is { } basis && (basis.channels.Count>0 || profile.art.role?.performance?.emotions?.Length>0))
+                expressions = config.Workshop.BindExpressions(profile.id, profile.art.role?.label ?? profile.id, basis);
         }
         finally { file.SaveOnConfigSet = save; }
     }
@@ -99,6 +103,7 @@ internal sealed class PortraitRoleSettings
     {
         motion.Cull = config.Cull;
         motion.DistanceLod = config.Style.lod;
+        motion.LensMotion = config.Style.lensMotion;
         motion.AdaptiveContacts = config.AdaptiveContacts;
         motion.Quality = config.Contacts;
         if (motion.Secondary is { } secondary)
@@ -111,5 +116,6 @@ internal sealed class PortraitRoleSettings
         motion.AmbientRotation = bindings.AmbientRotation;
         bindings.ApplyIdle(motion.Presentation);
         bindings.PrepareFace(motion.Presentation, Editing);
+        if (expressions != null) motion.Expressions ??= new ExpressionMixer(expressions, motion.Presentation.Face);
     }
 }

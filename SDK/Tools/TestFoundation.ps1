@@ -44,7 +44,7 @@ foreach($entry in 'CBIsolationTests.Run','CBRestTests.Run'){
  $log=Join-Path (Split-Path $proj -Parent) ($entry+'-'+[guid]::NewGuid().ToString('N')+'.log')
  $arg='-batchmode -quit -force-d3d11 -projectPath "{0}" -executeMethod {1} -logFile "{2}"' -f $proj,$entry,$log
  $proc=Start-Process $Editor -ArgumentList $arg -WindowStyle Hidden -PassThru -Wait
- $marks=if($entry -eq 'CBIsolationTests.Run'){@('ISOLATION MATRIX PASS','CB2 MATRIX PASS games=7 scene_pairs=14 stable=False')}else{@('REST STREAM PASS','CB2 MATRIX PASS games=7 scene_pairs=14 stable=True')}
+ $marks=if($entry -eq 'CBIsolationTests.Run'){@('ISOLATION MATRIX PASS','CB2 MATRIX PASS games=8 scene_pairs=16 stable=False')}else{@('REST STREAM PASS','CB2 MATRIX PASS games=8 scene_pairs=16 stable=True')}
  $lines=Get-Content -LiteralPath $log
  if($proc.ExitCode -or ($lines -match 'Shader error|error CS|Exception:') -or ($marks|Where-Object {$_ -notin $lines})){throw "着色器回归失败，请检查日志 $log"}
  Write-Output "着色器回归通过 $entry  日志 $log"

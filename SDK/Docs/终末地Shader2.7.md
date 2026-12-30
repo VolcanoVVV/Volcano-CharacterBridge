@@ -1,5 +1,7 @@
 # 终末地 2.7 环境与接触
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader2.7.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 ## 制作路径
 
 1. 使用第二代「混合光照/明日方舟：终末地」。先校验贴图通道、原始法线方向、眼线锚点和材质分类。FirstLook 计划开启 generation 2、sceneLight、ef25、ef26、ef27。其他游戏和未开启 2.7 的配方保留各自渲染路径。

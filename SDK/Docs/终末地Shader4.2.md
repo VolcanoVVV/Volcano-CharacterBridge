@@ -1,5 +1,7 @@
 # 终末地 Shader 4.2 制作说明
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader4.2.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 本版适用于 Unity 2022.3.43f1、第二代终末地渲染和 CharacterBridge 0.8.68.2。先完成 [4.1 原始发图及投影配置](终末地Shader4.1.md)。未启用 ef42 的旧角色继续使用原有渲染路径。目影默认值属于客户端全局行为，适用于具备接收层的角色。
 
 ## 给后续角色制作者

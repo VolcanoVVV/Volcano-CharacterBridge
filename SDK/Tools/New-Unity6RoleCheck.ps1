@@ -7,6 +7,10 @@ param(
     [string]$Editor = $env:CB_UNITY,
     [switch]$VerifyInputs,
     [switch]$BuildBundles,
+    [switch]$CompactIndices,
+    [switch]$OrbitVisible,
+    [switch]$PairedDepth,
+    [switch]$SmoothSelfShadow,
     [switch]$WithActions,
     [ValidateSet('host','rest','recovered')][string]$HandRoute,
     [ValidateRange(60,3600)][int]$TimeoutSeconds=900,
@@ -63,7 +67,15 @@ if ($manifest.manifest.Count -ne 4 -or (Compare-Object $keys @($manifest.manifes
     throw "Expected four independent host entries for $Id"
 }
 foreach ($part in $parts) { [void](Get-CheckedInput "$meshRoot/$part.meshdata") }
-$work = & "$PSScriptRoot/TestUnity6.ps1" -Editor $Editor -VerifyInputs:$VerifyInputs -PassThru -RecipeEditor "$root/Unity/Assets/Recipes/$Id/Editor"
+# Standard older authoring projects can have only data in Recipes. Their
+# reviewed RolePacks module is sufficient, no dummy editor script required.
+$recipeDir = Split-Path -Parent $recipe
+$recipeScripts = if (Get-ChildItem -LiteralPath $recipeDir -Force | Where-Object Name -eq 'Editor') {
+    @{ RecipeEditor = "$recipeDir/Editor" }
+} else {
+    @{ RecipeModule = $Id }
+}
+$work = & "$PSScriptRoot/TestUnity6.ps1" -Editor $Editor -VerifyInputs:$VerifyInputs -PassThru @recipeScripts
 if ($work -isnot [string] -or (Split-Path $work -Parent) -ne (Get-Item "$sdk/Build").FullName) {
     throw 'Invalid Unity workspace'
 }
@@ -118,6 +130,81 @@ if (Test-Path -LiteralPath $rulePath) {
     }
     $adaptations | Set-Content -LiteralPath "$work/role-adaptations.sha256" -Encoding utf8
 }
+# Apply only the role's own optional pass to its private shader in the
+# isolated build. Append it so all existing pass indices remain stable.
+$orbit = Join-Path (Split-Path $rulePath -Parent) 'OrbitVisible.shaderpass'
+if ($PairedDepth -and !$OrbitVisible) { throw "-PairedDepth requires a reviewed -OrbitVisible shader." }
+if ($OrbitVisible) {
+    $relative = "Unity/Assets/Recipes/$Id/Private/Portrait.shader"
+    $shader = Get-CheckedInput "$work/$relative"
+    $code = [IO.File]::ReadAllText($shader)
+    $pass = [IO.File]::ReadAllText((Get-CheckedInput $orbit))
+    # Only the reviewed source may opt in. Other variants of the same
+    # role can have different clip rules and composite functions.
+    $bytes = [Text.Encoding]::UTF8.GetBytes($code.ReplaceLineEndings("`n"))
+    $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+    if (!$pass.StartsWith("// PrivatePremulRGBA $digest") -or $code.Contains('"CBComposite"') -or
+        [regex]::Matches($code,'"CBLightRig"="1"').Count -ne 1) {
+        throw "Unreviewed private portrait for $Id. Rebuild without -OrbitVisible."
+    }
+    $code = $code.Replace('"CBLightRig"="1"','"CBLightRig"="1" "CBComposite"="PrivatePremulRGBA"')
+    $end = [regex]::Match($code,'(?im)^\s*}\s*Fallback\s+Off\s*}\s*\z')
+    if (!$end.Success -or $code.Contains('CBOrbitVisibleV1') -or $pass -cnotmatch 'Name\s+"CBOrbitVisibleV1"') {
+        throw "Incompatible orbit shader layout for $Id"
+    }
+    if ($PairedDepth) {
+        # V1 is an opt-in pair. Never install the caster without its matching
+        # receiver or silently change a revised role's shadow projection.
+        $depthFile = Get-CheckedInput (Join-Path (Split-Path $rulePath -Parent) 'PairedDepth.shaderpass')
+        $depth = [IO.File]::ReadAllText($depthFile)
+        $receiver = "Unity/Assets/Recipes/$Id/Private/ActorShadows.cginc"
+        $include = Get-CheckedInput "$work/$receiver"
+        $source = [IO.File]::ReadAllText($include)
+        $sha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes($source.ReplaceLineEndings("`n"))))
+        $tap = 'float depth=tex2Dlod(_CBSelfMap,float4((tap+.5)/size,0,0)).r;'
+        if (!$depth.StartsWith("// CBPairedDepthV1 $sha") -or !$depth.Contains('Name "CBPairedDepthV1"') -or
+            $code.Contains('CBPairedDepthV1') -or !$source.Contains($tap) -or $source.IndexOf($tap) -ne $source.LastIndexOf($tap)) {
+            throw "Unreviewed paired depth contract for $Id"
+        }
+        # Negative w selects one of two equal-sized tiles. The original
+        # positive texel width remains valid on older clients and single maps.
+        $lookup = 'float2 coord=(tap+.5)/size;
+   if(_CBSelfOptions.w<0)coord.x=(coord.x-1-_CBSelfOptions.w)*.5;
+   float depth=tex2Dlod(_CBSelfMap,float4(coord,0,0)).r;'
+        [IO.File]::WriteAllText($include,$source.Replace($tap,$lookup))
+        $pass = $pass.TrimEnd()+[Environment]::NewLine+$depth
+        @(
+            "$((Get-FileHash -LiteralPath $depthFile).Hash)  RolePacks/$Id/PairedDepth.shaderpass"
+            "$((Get-FileHash -LiteralPath $include).Hash)  $receiver"
+        ) | Add-Content -LiteralPath "$work/role-adaptations.sha256" -Encoding utf8
+    }
+    [IO.File]::WriteAllText($shader,$code.Insert($end.Index,[Environment]::NewLine+$pass+[Environment]::NewLine))
+    @(
+        "$((Get-FileHash -LiteralPath $orbit).Hash)  RolePacks/$Id/OrbitVisible.shaderpass"
+        "$((Get-FileHash -LiteralPath $shader).Hash)  $relative"
+    ) | Add-Content -LiteralPath "$work/role-adaptations.sha256" -Encoding utf8
+}
+if ($SmoothSelfShadow) {
+    $relative = "Unity/Assets/Recipes/$Id/Private/ActorShadows.cginc"
+    $privateShadow = Get-CheckedInput "$work/$relative"
+    $approval = Get-CheckedInput (Join-Path (Split-Path $rulePath -Parent) 'ShadowFilterV1.json')
+    $filter = Get-CheckedInput "$work/Unity/Assets/CBStyles/TerminatorV1.cginc"
+    $tool = Get-CheckedInput "$PSScriptRoot/ShadowFilterV1.ps1"
+    $receiptId = (Get-FileHash -LiteralPath $tool).Hash.ToLowerInvariant() + '  Tools/ShadowFilterV1.ps1'
+    if ($VerifyInputs -and !([IO.File]::ReadLines("$sdk/SHA256SUMS.txt") -contains $receiptId)) {
+        throw 'Shadow filter adapter checksum mismatch'
+    }
+    . $tool
+    $adapted = ConvertTo-CbSmoothReceiver -Source ([IO.File]::ReadAllText($privateShadow)) `
+        -Filter ([IO.File]::ReadAllText($filter)) -Review ([IO.File]::ReadAllText($approval))
+    [IO.File]::WriteAllText($privateShadow,$adapted)
+    @(
+        "$((Get-FileHash -LiteralPath $approval).Hash)  RolePacks/$Id/ShadowFilterV1.json"
+        "$((Get-FileHash -LiteralPath $privateShadow).Hash)  $relative"
+    ) | Add-Content -LiteralPath "$work/role-adaptations.sha256" -Encoding utf8
+}
+if ($CompactIndices) { [IO.File]::WriteAllText("$work/compact-indices",'1') }
 $display = & python -B "$PSScriptRoot/DisplayMesh.py" "$work/Input/$Id"
 if ($LASTEXITCODE) { throw "Invalid display mesh for $Id" }
 $display | Set-Content -LiteralPath "$work/display-mesh.json" -Encoding utf8

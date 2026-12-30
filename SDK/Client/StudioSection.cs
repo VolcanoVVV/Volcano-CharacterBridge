@@ -9,7 +9,7 @@ internal readonly struct StudioSection {
  // Fixed labels keep the navigation bounded even with arbitrary module and extension group names.
  static readonly string[] Topics={
   "开关","工坊","角色切换","体型","舞蹈","镜头","注视","音频","联机","口型","动作库",
-  "默认","组合","嘴型","眼型","眉毛","动画","基础","视线","虹膜","目影","动态","透眉",
+  "默认","组合","嘴型","眼型","眉毛","面颊","动画","基础","视线","虹膜","目影","动态","透眉",
   "描边","脸部","发丝","材质","光色","天气","特效","运动","待机","物理","接触","手部","手臂","调校",
   "头盔","眼镜","耳机面罩","躯干","穿戴","显示","适配","渲染","配色","性能","诊断","阴影","细节",
   "环境","自适应","室内","室外","摄影棚","场景","模块","其他"};
@@ -51,7 +51,7 @@ internal readonly struct StudioSection {
      if(Has(k,"阴影"))return At("画面","阴影",k.Contains("精度"),k=="角色自阴影"?6:0);
      return At("画面","细节");
     case "环境响应":return At("画面","天气",Has(k,"起点","终点"));
-    case "场景切换":return At("光照","场景",Has(k,"过渡","兼容","屋顶"));
+    case "场景切换":return At("光照","场景",Has(k,"过渡","兼容","屋顶","平滑","实验"));
     case "Lighting 3.0":return At("光照","自适应",Has(k,"强度","权重"),k=="自适应光照"?7:0,"Lighting 3.0 测光");
     case "预览摄影棚":return At("光照","摄影棚",Has(k,"主光","边缘","阴影"),0,"菜单 仓库");
     case "日间室外":return At("光照","室外",Has(k,"轮廓"));
@@ -85,6 +85,7 @@ internal readonly struct StudioSection {
      case "raiseL":case "raiseR":case "lowerL":case "lowerR":return At("表情","眉毛",true);
     }
     if(k.StartsWith("brow",StringComparison.Ordinal))return At("表情","眉毛");
+    if(Has(group,"面颊"))return At("表情","面颊");
     if(Has(group,"嘴","口型"))return At("表情","嘴型");
     return At("表情","眼型",Has(k,"upper","lowerLid","catchlight","pupilSize"),0,"眼睛 眼睑");
    case "Performance":

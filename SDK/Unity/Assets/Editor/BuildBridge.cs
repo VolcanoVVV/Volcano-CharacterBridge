@@ -102,6 +102,45 @@ public static class BuildBridge {
  }
  public static void Run()=>BuildAll(false);
  public static void ModelOnly()=>BuildAll(true);
+ // The full skinned mesh may exceed 64K while every material still
+ // addresses a small contiguous window. Keep global vertex, morph, bone
+ // and triangle order. Never use 0xffff (primitive restart on some GPUs).
+ internal static bool CompactIndices(Mesh mesh){
+  if(mesh.indexFormat!=UnityEngine.Rendering.IndexFormat.UInt32||mesh.subMeshCount==0)return false;
+  int count=mesh.subMeshCount;
+  var data=new int[count][];
+  var offsets=new int[count];
+  var bounds=mesh.bounds;
+  var regions=new Bounds[count];
+  for(int i=0;i<count;i++){
+   if(mesh.GetTopology(i)!=MeshTopology.Triangles)return false;
+   regions[i]=mesh.GetSubMesh(i).bounds;
+   var t=data[i]=mesh.GetTriangles(i,true);
+   // A reserved material slot has no vertex window. Keep its ordinal and bounds.
+   if(t.Length==0)continue;
+   int start=offsets[i]=t.Min();
+   if(start<0||t.Max()-start>=ushort.MaxValue)return false;
+  }
+  mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt16;
+  mesh.subMeshCount=count;
+  for(int i=0;i<count;i++){
+   var t=data[i];
+   int start=offsets[i];
+   for(int k=0;k<t.Length;k++)t[k]-=start;
+   mesh.SetTriangles(t,i,true,start);
+   // FitHead and culling use each material's bounds, independently of
+   // the mesh bounds. Preserve authored padding as well as geometry.
+   var slot=mesh.GetSubMesh(i);
+   slot.bounds=regions[i];
+   mesh.SetSubMesh(i,slot,UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+   Require(mesh.GetSubMesh(i).bounds.Equals(regions[i]),"Submesh bounds changed");
+   var restored=mesh.GetTriangles(i,true);
+   Require(restored.Length==t.Length,"Index count changed");
+   for(int k=0;k<t.Length;k++)Require(restored[k]==t[k]+start,"Index round trip failed");
+  }
+  mesh.bounds=bounds;
+  return true;
+ }
  static void BuildAll(bool modelOnly){
   Directory.CreateDirectory(Stage);
   if(!AssetDatabase.IsValidFolder("Assets/Output"))AssetDatabase.CreateFolder("Assets","Output");
@@ -205,6 +244,11 @@ public static class BuildBridge {
    }
    if(CBRenderModules.Resolve(rainStyle).Anchors)
     RainSurfaceAnchors.Bake(sm.sharedMesh,sm.sharedMaterials,folder,CBRenderModules.Resolve(rainStyle).Dynamic,CBRenderModules.Resolve(rainStyle).Actor);
+   if(File.Exists("../compact-indices")&&CompactIndices(mesh)){
+    EditorUtility.SetDirty(mesh);
+    long saved=Enumerable.Range(0,mesh.subMeshCount).Sum(i=>2L*mesh.GetIndexCount(i));
+    Debug.Log($"COMPACT INDICES {p.id} slots={mesh.subMeshCount} savedBytes={saved}");
+   }
    string prefab=folder+"/Avatar.prefab";
    if(CBRestStream.Enabled(p.id)){sm.sharedMesh=CBRestStream.RenderCopy(folder,sm.sharedMesh);CBRestStream.CheckPair(sm,portrait);}
    go.SetActive(false);PrefabUtility.SaveAsPrefabAsset(go,prefab);Object.DestroyImmediate(go);AssetDatabase.SaveAssets();
@@ -297,9 +341,10 @@ public static class BuildBridge {
   }
   const string output="../Build/SDK/";
   Directory.CreateDirectory(output);
-  var manifest=BuildPipeline.BuildAssetBundles(output,builds.ToArray(),BuildAssetBundleOptions.ChunkBasedCompression|BuildAssetBundleOptions.ForceRebuildAssetBundle|BuildAssetBundleOptions.StrictMode,BuildTarget.StandaloneWindows64);
+  var manifest=CBRenderReceipt.Build(output,builds.ToArray(),BuildAssetBundleOptions.ChunkBasedCompression|BuildAssetBundleOptions.ForceRebuildAssetBundle|BuildAssetBundleOptions.StrictMode,out var variants);
   Require(manifest&&manifest.GetAllDependencies(library).Length==0,"Renderer dependencies");
   foreach(var p in profiles)Require(manifest.GetAllDependencies(p.id.ToLowerInvariant()+".bundle").SequenceEqual(Private(p.id)?Array.Empty<string>():new[]{library}),"Expected only the rendering core for "+p.id);
+  foreach(var p in profiles)CBRenderReceipt.Write(output,p.id,library,manifest.GetAllDependencies(p.id.ToLowerInvariant()+".bundle"),variants);
   File.Copy(output+library,Stage+library,true);
   Debug.Log("PF CORE shared shader bundle, characters="+profiles.Count);
   foreach(var p in profiles){

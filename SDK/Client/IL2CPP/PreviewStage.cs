@@ -159,6 +159,28 @@ internal sealed class PreviewStage : IDisposable {
     internal Action<string> Trace;
     internal Func<bool> AcquireSample;
     readonly HashSet<Camera> rejected = new HashSet<Camera>();
+#if CB_IL2CPP
+    internal SkinnedMeshRenderer ExpressionSource(out EFT.UI.PlayerProfilePreview profilePreview)
+    {
+        profilePreview=null;
+        SkinnedMeshRenderer fallback=null;
+        foreach (var rig in actors.Keys)
+        {
+            if (!rig.Skin || !rig.Drivers[0] || !rig.Drivers[0].gameObject.activeInHierarchy) continue;
+            if (World)
+            {
+                if (PlayerOwner?.Invoke(rig.Drivers[0])?.IsYourPlayer==true) return rig.Skin;
+                continue;
+            }
+            var menu=rig.Drivers[0].GetComponentInParent<EFT.UI.PlayerModelView>(true);
+            if (!menu) continue;
+            profilePreview=menu.GetComponentInParent<EFT.UI.PlayerProfilePreview>(true);
+            if (profilePreview) return rig.Skin;
+            fallback=rig.Skin;
+        }
+        return fallback;
+    }
+#endif
     internal IEnumerable<(Rig rig, SecondaryMotion secondary)> Snapshots()
     {
         foreach (var pair in actors) yield return (pair.Key, pair.Value.motion?.Secondary);
@@ -368,6 +390,7 @@ internal sealed class PreviewStage : IDisposable {
             if (!rig.Showing) {
 #if CB_IL2CPP
                 actor.speech?.Stop();
+                actor.motion.PauseExpressions(actor.optics);
 #endif
                 rig.ClearContacts();
                 if (actor.posed) actor.equipment?.Pose(0);
@@ -705,14 +728,9 @@ internal sealed class PreviewStage : IDisposable {
         if (!active && !litPerformance) return;
         bool lit = false;
         foreach (var pair in actors) {
-            var actor = pair.Value.motion.Layer?.actor;
-            // The world stage is built from the local PlayerBody and can be
-            // created before OverviewMotion has attached its actor wrapper.
-            // Requiring that wrapper made the first-person surfaces fall back
-            // to scene lighting for a few frames, and indoor scenes could stay
-            // black. World-stage surfaces are already scoped to the local body.
-            bool show = active && (World || actor && actor.IsYourPlayer &&
-                Workshop?.stage?.Showing(actor) == true);
+            // The world stage owns the local body, including the first frames
+            // before a motion wrapper is available. Dance follows the same policy.
+            bool show = active && World;
             Effect.SetPerformanceLight(pair.Key.Skin, show);
             lit |= show;
         }

@@ -1,5 +1,7 @@
 # 终末地 Shader 3.0 角色制作
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader3.0.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用 Unity 2022.3.43f1、内置渲染管线、Windows D3D11、CharacterBridge 0.8.68.0。本版是 SDK 的终末地专属预设，继续使用第二代生成器。保留旧配方的版本，按角色选择升级。
 
 ## 接入现有角色

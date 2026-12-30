@@ -1,5 +1,7 @@
 # CharacterBridge 环境接口 1.0
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/Environment1.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 客户端 0.8.68.25，扩展接口包 1.2.0，程序集标识 1.0.0.0。目标 Windows x64、SPT 4.1.6 和 Unity 2022.3.43f1。
 
 ## 玩家
@@ -22,14 +24,10 @@
 生成的 ShaderModules/Alpine 目录包含两份着色模板、EnvironmentV1.enabled 和 WeatherStyle.cginc。保留文件名及模板入口。环境标记内容为 1。新模块默认接入 Lighting 3.0 和环境接口。未带标记的旧模块沿用原路径。此前按 Foundation 标准模板自建的模块，可在副本里添加该标记，并按需复制 Examples/WeatherStyle.cginc。自定义结构与其他游戏的专用编译器需要单独适配。
 
 1. 在 Unity 内进入「CharacterBridge → 基础工具 → 实时预览与独立着色模块」，校验模块、编译通道。改动写入自己的源文件，避免修改 Assets/CBGenerated 下的输出。
-2. 关闭同一工程的编辑器，运行下面的构建及回读。重新打开工程并载入预览，勾选「模拟战局环境」，切换晴天、室内、纯黑夜间、降雨、降雪、浓雾、远景。模拟距离独立于构图，预览使用卡通正向材质。最终战局合成、曝光、遮挡及天气强度仍需实机核对。
+2. 关闭同一工程的编辑器，按当前 SDK 构建及回读。重新打开工程并载入预览，勾选「模拟战局环境」，切换晴天、室内、纯黑夜间、降雨、降雪、浓雾、远景。模拟距离独立于构图，预览使用卡通正向材质。最终战局合成、曝光、遮挡及天气强度仍需实机核对。
 3. 材质参数「环境减弱」的前三项依次控制雾化、远景和积雪的削减，零保留默认效果，一关闭对应项。第四项预留。预览编辑只修改副本，需要长期保留时写回自己的材质构建逻辑或 WeatherStyle.cginc。分区正确的脸、眼和裸露皮肤默认不积雪。
 
-```powershell
-./Kit.ps1 -步骤 重打包 -角色 Nova01
-./Kit.ps1 -步骤 验证 -角色 Nova01
-./Tools/TestRoleZip.ps1 -角色 Nova01 -压缩包 ./Build/Nova01-Server.zip
-```
+从[起步页](../开始制作.html)执行 `Starter.Build`、ZIP 检查与 `Starter.Validate`。
 
 ## 以后需要重新做哪些工作
 

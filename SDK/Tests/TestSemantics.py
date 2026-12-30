@@ -44,6 +44,18 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(mapped['smile_pose'], '')
         self.assertEqual(errors['smile_pose'], [7,8])
 
+    def test_expression_detail(self):
+        labels = ['eyeWideLeft', 'L_upperLidDown_pose', 'mouthFrownRight', 'curve_jaw_up_pose',
+                  'R_lowerLidUp_pose', 'noseSneerLeft', 'browInnerUp', 'eyeSquintRight']
+        data = [dict(id=i, type=1, name=k, en='') for i, k in enumerate(labels)]
+        conflicts = {}
+        out = s.expressions(data, conflicts)
+        self.assertEqual([out[k] for k in ('L_wide_pose', 'L_upper_lid_pose', 'R_frown_pose',
+                         'jaw_up_pose', 'R_lower_lid_pose', 'L_nose_wrinkler_pose',
+                         'C_glabella_up_pose', 'R_squeeze_pose')], labels[:3]+['']+labels[4:])
+        self.assertEqual(conflicts, {})
+        self.assertFalse(out['R_wide_pose'])
+
     def test_bad_sources(self):
         conf = dict(bones={'head':0, 'spine_03':None}, morphs={'mouth_i':'test'})
         morph = dict(name='test', type=1)

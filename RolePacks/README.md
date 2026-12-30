@@ -27,7 +27,7 @@
 ## 制作与批量重打包
 
 - 登记表为 [RoleExtensions.txt](../SDK/Tools/RoleExtensions.txt)。新增专属项目时将 ID 按大小写登记，项目路径为 `RolePacks/<ID>/Role.csproj`。普通角色无需扩展。
-- `Kit.ps1 -Step Build` 与 `-Step Repack` 按 ID 编译。直接使用 Unity 导出前，从仓库根执行 `./Build.ps1 -WithRoles`。缺少登记的 DLL 会中止打包。普通角色跳过编译。SDK 保留 `Build/<ID>-Server.zip` 文件名以兼容原有脚本。
+- 在仓库根执行 `./Build.ps1 -WithRoles`，并对照[角色制作指南](../docs/roles/README.md)准备角色数据。专属 DLL 需与框架一起验证。`Kit.ps1` 中历史制作子命令已经停用。
 - 已有公共服务端角色数据时，可以从仓库根执行以下命令。先按主说明构建一次核心并设置 CB_GAME 和 CB_UNITY。
 
 ```powershell

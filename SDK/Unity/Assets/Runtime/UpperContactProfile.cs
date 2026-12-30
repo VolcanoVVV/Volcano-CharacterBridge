@@ -14,10 +14,10 @@ namespace CharacterBridge {
  // Extra coverage for outerwear, in bind-space units.
  public float sideExtension,lowerExtension;
  public float Forearm(float t){
-  if(sleeve==null||sleeve.Length<2)return armRadius*Mathf.Lerp(1,.68f,t);
-  float f=Mathf.Clamp01(t)*(sleeve.Length-1);
+  if(sleeve==null||sleeve.Length<2)return armRadius*(1+(.68f-1)*MotionMath.Unit(t));
+  float f=MotionMath.Unit(t)*(sleeve.Length-1);
   int i=Math.Min(sleeve.Length-2,(int)f);
-  return Mathf.Lerp(sleeve[i],sleeve[i+1],f-i);
+  return sleeve[i]+(sleeve[i+1]-sleeve[i])*MotionMath.Unit(f-i);
  }
  public float halfWidth,height,front,radius,depth,armRadius,follow;
  [NonSerialized] public bool disabled;

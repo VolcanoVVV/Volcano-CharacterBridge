@@ -1,0 +1,60 @@
+// CBPairedDepthV1 4FE0FE5417BFE58B04D35E93DC849B16E82D8DA6159A1F0CC024BE1C1272BD94
+  // Optional D3D11 caster. Emit the two independent light projections into
+  // adjacent tiles. A user clip plane replaces each tile's missing inner edge.
+  Pass {
+   Name "CBPairedDepthV1"
+   Cull Off ZTest Always ZWrite Off ColorMask R
+   Blend One One
+   BlendOp Min
+   CGPROGRAM
+   #pragma only_renderers d3d11
+   #pragma target 4.0
+   #pragma vertex PairVertex
+   #pragma geometry PairTiles
+   #pragma fragment PairDepth
+   #include "UnityCG.cginc"
+   #define CB_DEPTH_PASS
+   #include "ActorShadows.cginc"
+   float4 _CBHeadOrigin;
+   struct PairInput { float4 world:POSITION; float3 uvTag:TEXCOORD0; };
+   struct PairOutput {
+    float4 pos:SV_POSITION;
+    float depth:TEXCOORD0;
+    float2 uv:TEXCOORD1;
+    float edge:SV_ClipDistance0;
+   };
+   PairInput PairVertex(float4 vertex:POSITION,float4 rest:TEXCOORD4,float2 uv:TEXCOORD0){
+    PairInput o;
+    o.world=mul(unity_ObjectToWorld,vertex);
+    o.uvTag=float3(uv,rest.w);
+    return o;
+   }
+   [maxvertexcount(6)]
+   void PairTiles(triangle PairInput src[3],inout TriangleStream<PairOutput> stream){
+    [unroll] for(int tile=0;tile<2;tile++){
+     float4 origin=tile==0?_CBSelfOrigin:_CBHeadOrigin;
+     [unroll] for(int j=0;j<3;j++){
+      float3 v=src[j].world.xyz-origin.xyz;
+      float3 p=.5+float3(dot(v,_CBSelfX),dot(v,_CBSelfY),-dot(v,_CBSelfLight))*origin.w;
+      PairOutput o;
+      float4 clipPos=float4(p.xy*2-1,.5,1);
+      #if UNITY_UV_STARTS_AT_TOP
+       clipPos.y=-clipPos.y;
+      #endif
+      if(src[j].uvTag.z>1.5 || _RainMaterial==6)clipPos=float4(2,2,2,1);
+      o.edge=tile==0?1-clipPos.x:1+clipPos.x;
+      o.pos=clipPos;
+      o.pos.x=clipPos.x*.5+(tile==0?-.5:.5);
+      o.uv=src[j].uvTag.xy;
+      o.depth=p.z;
+      stream.Append(o);
+     }
+     stream.RestartStrip();
+    }
+   }
+   float PairDepth(PairOutput i):SV_Target{
+    DaniyaClip(i.uv,tex2D(_MainTex,i.uv).a);
+    return saturate(i.depth);
+   }
+   ENDCG
+  }

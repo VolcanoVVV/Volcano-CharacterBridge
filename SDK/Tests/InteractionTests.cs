@@ -145,6 +145,14 @@ public static class InteractionTests {
     Compare(MotionMath.Point(frame,target),frame.MultiplyPoint3x4(target));
     Compare(MotionMath.Divide(offset,dt),offset/dt);
     Compare(MotionMath.Mix(move,target,sin2),Vector3.Lerp(move,target,sin2));
+    var spread=MotionMath.Lerp(move,target,1.4f);
+    var unitySpread=Vector3.LerpUnclamped(move,target,1.4f);
+    if(!spread.Equals(unitySpread))throw new Exception($"spring extrapolation {spread:R} {unitySpread:R} input {move:R} {target:R}");
+    Check(MotionMath.Plane(velocity,axis).Equals(Vector3.ProjectOnPlane(velocity,axis))&&
+          MotionMath.Plane(move,target).Equals(Vector3.ProjectOnPlane(move,target)),"spring projection");
+    var normal=MotionMath.Normal(axis);
+    if(!normal.Equals(axis.normalized))throw new Exception($"normalized axis {axis:R} {normal:R} {axis.normalized:R}");
+    Check(MotionMath.Smooth(-.4f,.4f,axis.x)==EquipmentProfile.Ramp(-.4f,.4f,axis.x),"pressure ramp");
    }
   }
   Debug.Log($"MOTION MATH peak={peak:R}");

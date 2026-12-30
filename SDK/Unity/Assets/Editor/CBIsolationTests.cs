@@ -12,7 +12,7 @@ public static class CBIsolationTests {
  [MenuItem("CharacterBridge/检查工具/游戏着色隔离")]
  public static void Run(){
   var games=CBStyleProfile.Presets.Select(p=>CBGameShader.Key(CBGameShader.Set(p,CBGameShader.Generation.Second))).ToArray();
-  var supported=new[]{"Genshin","Honkai3","StarRail","Zenless","WutheringWaves","Endfield","Neverness"};
+  var supported=new[]{"Genshin","Honkai3","StarRail","Zenless","WutheringWaves","Endfield","Neverness","Gouache"};
   Check(games.Length==supported.Length&&new HashSet<string>(games).SetEquals(supported),"game catalog");
   Reject(()=>new CBShaderIsolation("UnknownGame"));
   var old=CBStyleProfile.Presets[0].Copy();old.name="UnknownGame";

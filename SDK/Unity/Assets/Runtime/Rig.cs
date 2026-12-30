@@ -203,20 +203,27 @@ public sealed partial class Rig : IDisposable {
 #endif
  static int Depth(Transform t){int i=0;while(t.parent){i++;t=t.parent;}return i;}
  public Rig(Profile p,GameObject prefab,SkinnedMeshRenderer[] parts):this(p,prefab,parts,1f){}
- public Rig(Profile p,GameObject prefab,SkinnedMeshRenderer[] parts,float size){
+ public Rig(Profile p,GameObject prefab,SkinnedMeshRenderer[] parts,float size):this(p,prefab,parts,size,null){}
+ // External hosts supply verified links. Their renderers have no role selectors
+ // and visibility is controlled independently for each camera.
+ readonly bool external;
+ internal Rig(Profile p,GameObject prefab,SkinnedMeshRenderer[] parts,float size,
+              Dictionary<string,(Transform,Matrix4x4)> host){
   Size=BodySize.Normalize(size);
   P=p;Drivers=parts;
-  if(parts.Length!=p.selectors.Length)throw new Exception("Incomplete set");
+  external=host!=null;
+  if(parts.Length==0||(!external&&parts.Length!=p.selectors.Length))throw new Exception("Incomplete set");
   inputs=parts.Select(x=>x.sharedMesh).ToArray();
   previous=parts.Select(x=>x.forceRenderingOff).ToArray();
-  if(previous.Any(x=>x))throw new Exception("Renderer is hidden");
+  if(!external&&previous.Any(x=>x))throw new Exception("Renderer is hidden");
   // First person often loads with only legs visible. Build the clone offscreen.
   var rootName=p.joints.Single(j=>j.source==p.root).driver;
   // Each bones getter crosses into Unity and creates a snapshot. Reuse the
   // same snapshot for root matching, ownership checks and bind-space mapping.
   boundBones=new Transform[parts.Length][];
-  var refs=new Dictionary<string,(Transform,Matrix4x4)>(StringComparer.Ordinal);
-  for(int k=0;k<parts.Length;k++){
+  var refs=host??new Dictionary<string,(Transform,Matrix4x4)>(StringComparer.Ordinal);
+  if(external)Anchor=refs[rootName].Item1;
+  else for(int k=0;k<parts.Length;k++){
    var bb=parts[k].bones;var binds=inputs[k].bindposes;
    if(bb.Length!=binds.Length)throw new Exception("Missing bind poses");
    int pivot=-1;
@@ -271,7 +278,7 @@ public sealed partial class Rig : IDisposable {
     float BindLength(Chain arm)=>Vector3.Distance(arm.a.bind,arm.b.bind)+Vector3.Distance(arm.b.bind,arm.c.bind);
     float lengths=BindLength(firstArm)+BindLength(secondArm);
     if(lengths>.1f)reachInBind=(firstArm.upper+firstArm.lower+secondArm.upper+secondArm.lower)/lengths;
-    armRatio=ArmSize.Measure(p,Skin,parts[0]);
+    armRatio=external?1:ArmSize.Measure(p,Skin,parts[0]);
     shoulderHeight=(firstArm.a.bind.y+secondArm.a.bind.y)*.5f-root.bind.y;
     shoulderSpan=(firstArm.a.dst.position.y+secondArm.a.dst.position.y)*.5f-root.dst.position.y;
    }
@@ -350,7 +357,7 @@ public sealed partial class Rig : IDisposable {
  void Solve(Chain t,float freeArms=0){
   float ik=P.ik*(1-MeleeFollow(t));
   if(ik<=0)return;
-  var a=t.a.dst;var b=t.b.dst;var c=t.c.dst;
+  var a=t.a.dst;
   var offset=t.arm?ArmTranslation(t):Vector3.zero;
   Vector3 start=a.position,goal=t.c.src.position+t.c.src.rotation*t.tipOffset+offset;
   if(t==firstArm&&WorldReach&&usePalm)goal+=t.contact.WorldShift(contactDepth)*tuning["palm"];
@@ -409,6 +416,11 @@ public sealed partial class Rig : IDisposable {
    ReachShoulder(a,goal,t.upper+t.lower-1e-5f);
    start=a.position;
   }
+  SolveGoal(t,start,goal,pole,follow,ik);
+ }
+ // Shared two-bone solve for the normal pose and late world-space contacts.
+ void SolveGoal(Chain t,Vector3 start,Vector3 goal,Vector3 pole,float follow,float ik){
+  var a=t.a.dst;var b=t.b.dst;var c=t.c.dst;
   var axis=goal-start;float length=axis.magnitude;
   if(length<1e-6f)return;
   axis/=length;
@@ -526,6 +538,10 @@ public sealed partial class Rig : IDisposable {
  internal Func<SkinnedMeshRenderer,bool> RetainHidden;
  public bool Valid(bool checkRoot=false){
   if(disposed||!Anchor||!Model||!Skin)return false;
+  if(external){
+   foreach(var link in links)if(!link.src||!link.dst)return false;
+   return true;
+  }
   bool inactive=false;
   for(int i=0;i<Drivers.Length;i++){
    var d=Drivers[i];
@@ -547,6 +563,7 @@ public sealed partial class Rig : IDisposable {
  // Camera visibility changes do not invalidate the mesh, bone links or animation.
  // In first person return the host renderers without changing their own POV flags.
  public void SyncVisibility(){
+  if(external)throw new InvalidOperationException("External host owns visibility");
   if(disposed||!Skin)return;
   bool show=Anchor&&Drivers[0]&&Model&&Model.activeInHierarchy;
   for(int i=0;show&&i<Drivers.Length;i++){
@@ -572,6 +589,7 @@ public sealed partial class Rig : IDisposable {
   for(int i=0;i<Drivers.Length;i++)if(Drivers[i])Drivers[i].forceRenderingOff=previous[i];
  }
  public void Show(){
+  if(external)throw new InvalidOperationException("External host owns visibility");
   if(!Valid(true))throw new Exception("Inactive clothing");
   Skin.enabled=false;Model.SetActive(true);SyncVisibility();
  }

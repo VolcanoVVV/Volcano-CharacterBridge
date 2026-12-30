@@ -25,6 +25,11 @@ void CBPrepareFaceContact(VOut i){
  #endif
 }
 half4 CBFaceScenePixel(half4 color,float3 wp,float3 normal){
+ #ifdef CB_SCENE_LIGHT_31
+ // The painter still owns contact and facial features. Share the body's
+ // scene transfer even when the normal softening slider is at zero.
+ UNITY_BRANCH if(dot(_CBHeadPlane.xyz,_CBHeadPlane.xyz)>.5)return CBScenePixel(color,wp,normal);
+ #endif
  half4 result=color;
  UNITY_BRANCH if(CBFaceActive()){
   // Apply a single diffuse response to skin and eyes without letting

@@ -1,5 +1,7 @@
 # 终末地 3.1 · 面部、发梢与皮肤投影
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader3.1.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用于 CharacterBridge 0.8.68.1、Unity 2022.3.43f1 内置渲染管线和 D3D11。基础配方沿用 [3.0 工作流](终末地Shader3.0.md)。运行时按材质属性和附加渲染通道识别，旧包继续沿用各自的渲染路径。保留 [第三方许可](Endfield-MIT.txt)。
 
 ## 肤色对照参数

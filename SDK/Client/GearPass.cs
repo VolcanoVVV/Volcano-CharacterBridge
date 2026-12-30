@@ -19,7 +19,11 @@ public sealed class GearPass : IDisposable {
  public struct Look {
   public string game;
   public Vector3 palette;
-  public static Look From(Material[] materials){
+  Vector4 gear;
+  bool authored;
+  internal Vector4 Resolve(string manual)=>!string.IsNullOrEmpty(manual)?Recipe(manual):authored?gear:Recipe(game);
+  public static Look From(Material[] materials)=>From(materials,null);
+  internal static Look From(Material[] materials,PackageContract contract){
    string key="";Vector3 sum=Vector3.zero;
    if(materials!=null)foreach(var m in materials){
     if(!m||!m.shader)continue;
@@ -31,7 +35,12 @@ public sealed class GearPass : IDisposable {
     if(c.sqrMagnitude>.002f)sum+=c.normalized*(zone.y>.5f?2:1);
    }
    float mean=(sum.x+sum.y+sum.z)/3;
-   return new Look{game=key,palette=mean>.01f?Vector3.one+Vector3.ClampMagnitude((sum/mean-Vector3.one)*1.65f,.63f):Vector3.zero};
+   var result=new Look{game=key,palette=mean>.01f?Vector3.one+Vector3.ClampMagnitude((sum/mean-Vector3.one)*1.65f,.63f):Vector3.zero};
+   if(contract?.HasGear==true){
+    var v=contract.gearStyle;
+    result.authored=true;result.gear=new Vector4(v[0],v[1],v[2],v[3]);
+   }
+   return result;
   }
  }
  // Ramp centre, transition, rim, shadow chroma. All game keys match generation 2 tags.
@@ -204,7 +213,7 @@ public sealed class GearPass : IDisposable {
   if(buffer==null||o.mode==Original||o.mix<=0||fade<=0||light.energy<=.004f||Draws>=cap)return;
   bool fill=o.mode==Fill,full=o.mode==Toon;
   pass=fill?0:lite?2:1;
-  var style=Recipe(string.IsNullOrEmpty(o.style)?look.game:o.style);
+  var style=look.Resolve(o.style);
   var c=Color.Lerp(Color.white,light.color,Mathf.Clamp01(o.environment));
   var axis=light.direction.sqrMagnitude>.001f?light.direction.normalized:Vector3.up;
   var color=look.palette.sqrMagnitude>.01f?look.palette:new Vector3(1-style.w*.46f,1,1+style.w*.81f);

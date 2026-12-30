@@ -30,6 +30,9 @@ internal sealed class PortraitConfiguration : IDisposable
     internal float BodyGain = 1, HairDrag = 1;
     internal bool Cull = true, TerrainFeet = true;
     internal bool FollowSensors = true, RainWind = true, RainMovement = true;
+    bool raidStudio;
+    internal bool UseWorldStudio(bool primaryWorld, Portrait.Vision sensor, bool hideout) =>
+        primaryWorld && sensor == Portrait.Vision.Visible && (hideout || raidStudio);
     internal float ArmStrength = 1;
     internal string Body = OverviewRuntime.VisualMode;
     internal bool SharingFailed;
@@ -88,7 +91,18 @@ internal sealed class PortraitConfiguration : IDisposable
         const string mode = "场景切换", studio = "预览摄影棚", day = "日间室外", shade = "室内与夜间";
         const string section = "Lighting 3.0", weather = "环境响应", ink = "外轮廓", render = "渲染";
         Bind(mode,"三场景光照",true,"独立控制预览、室外与暗处光照。",v => Style.lighting = v);
+        Bind(mode,"战局摄影棚光照",false,"开启后，自机和替换 AI 在战局主视角使用固定棚光，跳过环境明暗与局部灯光。关闭可恢复场景光照。",v => raidStudio = v);
         Bind(mode,"多光源响应",true,"感知环境色与局部灯光。",v => rig.sceneResponse = v);
+        Bind(mode,"统一受光",rig.unifiedResponse,"让脸、眼睛和全身共用场景光。关闭可对比旧版，预览和夜视保持原有设置。",v=>rig.unifiedResponse=v);
+        Bind(mode,"局部主灯投影",rig.localShadows,"稳定照到头胸的主灯可带动角色自阴影。头胸之间有遮挡时收窄光束。关闭后恢复 3.2 的投影和遮挡方式。",v=>rig.localShadows=v);
+        Bind(mode,"平滑自阴影",rig.smoothSelfShadow,"减少三渲二明暗交界处的方格，保留独立物体的投影。需要包含新版自阴影滤波的材质。",v=>rig.smoothSelfShadow=v);
+        Knob(shade,"顶灯面部漫反射",rig.overheadDiffuse,0,2.5f,"只调整近处已标注的脸部。逐盏检查头顶的点光源，跳过手电和被遮挡裁切的灯。14 到 18 米渐退。0 关闭。",v=>rig.overheadDiffuse=v);
+        Knob(shade,"彩灯下保留本色",rig.lampPigment,0,.30f,"降低高饱和灯光对已标注皮肤、头发和布料的染色。布料上限 0.15。白光、镜面和金属保持原色。",v=>rig.lampPigment=v);
+        Knob(shade,"夜空冷色调（实验）",rig.nightSkyTint,0,.5f,"仅调整可确认来源的室外夜间天光，不增加亮度。室内、无光或输入不可靠时跳过。0 关闭。",v=>rig.nightSkyTint=v);
+        Bind(mode,"原生延迟光照实验",false,"仅在战局主视角试用游戏的局部受光。需统一受光、共享合成和固定尺寸 HDR 延迟渲染。增加两次局部采样，默认关闭。",v=>rig.deferredExperiment=v);
+        Knob(mode,"面部法线柔化",rig.facePlane,0,1,"减弱鼻梁、嘴部和下颌的硬阴影。兼容旧面部材质时也会减轻下颌亮带。设为 0 恢复原法线。",v=>rig.facePlane=v);
+        Knob(mode,"头部光照平滑",rig.headTransition,0,.15f,"仅平滑轻微抖动，单位秒。快速转头与开关灯即时响应。",v=>rig.headTransition=v);
+        Knob(mode,"强光压缩",rig.lampShoulder,0,1,"降低近距离强灯的峰值，保持灯光色相。0 关闭。",v=>rig.lampShoulder=v);
         Bind(mode,"兼容旧角色",true,"启用旧角色的场景光照。",v => rig.legacy = v);
         Bind(section,"自适应光照",true,"仅影响声明 Lighting 3 的材质。",v => rig.adaptive = v);
         Bind(section,"画面测光",true,"近距离室内的异步亮度采样。",v => rig.screenMeter = v);
@@ -107,10 +121,13 @@ internal sealed class PortraitConfiguration : IDisposable
         Knob(studio,"主光仰角",rig.elevation,-20,85,"相对镜头的高度角。",v=>rig.elevation=v);
         Knob(studio,"自阴影倍率",rig.shadow,0,1.4f,"只调整预览中角色自身的投影。",v=>rig.shadow=v);
         Knob(day,"室外曝光",rig.dayGain,.6f,1.6f,"晴天和阴天的曝光倍率，受场景融合控制。",v=>rig.dayGain=v);
+        Knob(day,"日间漫射",rig.dayDiffuse,0,1,"在普通战局的统一受光中，让被遮阳的角色保留天空漫射。0 关闭曲线，可单独对比开口检测。",v=>rig.dayDiffuse=v);
+        Bind(day,"檐下开口检测",rig.dayOpenings,"按角色位置估算可见天空，区分遮阳棚、门洞和密室。与日间漫射一起关闭可恢复 3.4。",v=>rig.dayOpenings=v);
         Knob(day,"天光倍率",rig.sky,0,2,"控制天空和地面反射光，进入室内随遮挡减弱。",v=>rig.sky=v);
         Knob(day,"日照倍率",rig.sun,0,2,"控制日间直射光，保留场景中的太阳颜色与朝向。",v=>rig.sun=v);
         Knob(day,"日间轮廓光",rig.dayEdge,0,.3f,"根据日照和朝向提亮受光边缘。",v=>rig.dayEdge=v);
-        Knob(shade,"暗处最低可见度",rig.minimumVisibility,0,.2f,"只补足极暗处的角色漫反射，保留明暗层次。0 恢复旧版。预览、夜视与热成像不参与。",v=>rig.minimumVisibility=v);
+        Bind(shade,"无光时关闭补光",rig.extinguish,"统一受光下，当场景确认环境光为零时，逐渐撤去暗处的补光。局部灯只照亮命中处。关闭可恢复固定下限。",v=>rig.extinguish=v);
+        Knob(shade,"暗处最低可见度",rig.minimumVisibility,0,.2f,"补足弱光下的角色漫反射。设为 0 可完全关闭补光。预览、夜视和热成像保持原有亮度。",v=>rig.minimumVisibility=v);
         Knob(shade,"暗处曝光",rig.shadeGain,.5f,1.5f,"室内与夜间的曝光倍率，1 保留原曝光。",v=>rig.shadeGain=v);
         Knob(shade,"暗部反射",rig.bounce,0,.35f,"给暗处保留少量细节，0 关闭补偿。",v=>rig.bounce=v);
         Knob(shade,"灯光倍率",rig.lights,0,2,"作用于原有局部灯光强度。保留点光源和聚光灯的颜色。",v=>rig.lights=v);
@@ -137,6 +154,8 @@ internal sealed class PortraitConfiguration : IDisposable
         Knob(render,"描边渐细终点",12,1,28,"达到远景倍率的距离。",v => Style.end = v);
         Knob(render,"远景描边倍率",0,0,1,"远景倍率。",v => Style.far = v);
         Bind("优化","角色距离分级",true,"中距离降低其他角色动态骨和装备的更新频率，远处暂停次级物理。本人和预览保留全精度。",v => Style.lod = v);
+        Bind("优化","开镜自阴影",true,"战局可见光放大时按实际视口保留角色自阴影。关闭后沿用 3.2 的世界距离门槛。",v => Style.lensShadows = v);
+        Bind("优化","镜内动作细节",true,"开启角色距离分级时，为瞄具视野内的其他角色保留近景次级动作。每帧仍只推进一次。",v => Style.lensMotion = v);
         Bind(render,"自阴影精度","清晰","自阴影贴图精度。",v => Style.quality = v,
             new AcceptableValueList<string>("原有","清晰","超清"));
         Knob(render,"刘海阴影清晰度",1,0,1,"收窄双眼附近的阴影过渡。",v => Style.focus = v);

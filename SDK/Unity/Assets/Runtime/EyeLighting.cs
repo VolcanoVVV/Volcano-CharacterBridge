@@ -7,9 +7,9 @@ public sealed partial class Portrait {
  // Reuse the existing per-surface light shortlist, cone tests and sunlight
  // occlusion. No scene searches, screen readbacks or changes to sensor passes.
  static EyeLight SampleEyes(Surface s,Camera cam,Vector3 key,float level,Color tint,float beam){
-  var right=s.head?s.head.TransformDirection(s.headRight).normalized:s.skin.transform.right;
-  var up=s.head?s.head.TransformDirection(s.headUp).normalized:s.skin.transform.up;
-  var forward=Vector3.Cross(right,up).normalized;
+  var right=s.basisRight;
+  var up=s.basisUp;
+  var forward=s.basisFront;
   var origin=s.head?s.head.position:s.skin.bounds.center;
   var view=cam.orthographic?-cam.transform.forward:(cam.transform.position-origin).normalized;
   float front=Mathf.Clamp01(Vector3.Dot(forward,key));

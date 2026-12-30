@@ -61,6 +61,10 @@ namespace CharacterBridge {
   internal ResolveArea Union(ResolveArea b)=>new ResolveArea(
    Math.Min(left,b.left),Math.Min(bottom,b.bottom),Math.Max(right,b.right),Math.Max(top,b.top));
   internal Rect Scissor=>new Rect(left,bottom,right-left,top-bottom);
+  // The camera and the portrait are both rendered to textures. Use the
+  // same projected origin for native texel loads in both passes.
+  internal Vector4 TileRect=>new Vector4{x=left,y=bottom,z=right-left,w=top-bottom};
+  internal ResolveArea CoverFlip(int height)=>new ResolveArea(left,Math.Min(bottom,height-top),right,Math.Max(top,height-bottom));
   internal Vector4 Insets(int width,int height)=>new Vector4((float)left/width,(float)bottom/height,
    (float)(width-right)/width,(float)(height-top)/height);
   internal static ResolveArea Project(in Matrix4x4 m,Vector3 center,Vector3 e,float near,int width,int height){

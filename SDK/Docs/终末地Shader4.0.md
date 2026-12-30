@@ -1,5 +1,7 @@
 # 终末地 Shader 4.0
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader4.0.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用于 CharacterBridge 0.8.68.1、Unity 2022.3.43f1、内置渲染管线和 Windows D3D11。角色包内置材质和 Shader。延续 [3.1](终末地Shader3.1.md) 的光照、透眉、皮肤投影、接触、色调、描边和角色控件。保留 [第三方许可](Endfield-MIT.txt)。
 
 ## 已精修角色
@@ -21,7 +23,7 @@
 |读取配方|CBFirstLook.Import40|材料与槽名一致，检查 Audit/EF40.tsv 的 P、RD、RS、ST、LUT、M|
 |预览|CBFirstLook.Preview|生成 12 张标准图，复核暗部、侧脸、头发末端、衣料和背面|
 |发布配方|CBFirstLook.Publish|计划、资源表或模型变化后必须重做预览|
-|出包|Kit.ps1 的 Repack 和 Verify|独立 Verify 后再用成品包检查光照和角色控件|
+|出包|Starter.Build 和 Starter.Validate|独立 Verify 后再用成品包检查光照和角色控件|
 
 ## 技术与验证
 

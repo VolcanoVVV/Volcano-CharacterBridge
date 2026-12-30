@@ -159,7 +159,25 @@ public static class Starter {
      Portrait.SetInkResponse(.82f,.68f);Portrait.SetFoldStyle(.69f,1.45f,0);
      Portrait.SetContour(contour,new Color(.57f,.425f,.53f,1),.9f,1.15f,false);
      bool art=skin.sharedMaterials.Any(m=>m.HasProperty("_CBStrokeStyle")&&m.GetVector("_CBStrokeStyle").x>0&&m.GetVector("_CBStrokeStyle").x<8);
-     if(art){
+     // A named pass owns its ink and intentionally bypasses the shared guide.
+     // Compare what was drawn, including the restored default, inside this camera.
+     var named=p.art.role?.outline;
+     if(named!=null){
+      float authored=fx.InkPixels;
+      Color32[] Named(float width,string label){
+       fx.InkPixels=width;
+       if(!fx.Prepare(cam,0,0))throw new InvalidDataException("专用描线通道未启动 "+named.pass);
+       return Read(label);
+      }
+      var off=Named(0,"NamedOff");
+      var on=Named(Math.Min(named.maximum,Math.Max(authored,1.5f)),"NamedOn");
+      int pixels=off.Zip(on,(l,r)=>Math.Abs(l.r-r.r)+Math.Abs(l.g-r.g)+Math.Abs(l.b-r.b)).Count(v=>v>5);
+      if((named.innerOpacity*named.innerScale>0||named.outerOpacity*named.outerScale>0)&&pixels==0)
+       throw new InvalidDataException("专用描线未改变画面 "+named.pass);
+      var restored=Named(authored,"NamedRestored");
+      if(!restored.SequenceEqual(after))throw new InvalidDataException("专用描线复位失败 "+named.pass);
+      Debug.Log("KIT NAMED INK "+named.pass+" pixels="+pixels);
+     }else if(art){
       Portrait.SetIllustration(.72f,0);
       if(!fx.Prepare(cam,0,0))throw new Exception("无描线帧失败");
       var off=Read("InkOff");

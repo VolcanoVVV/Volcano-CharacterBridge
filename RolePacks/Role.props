@@ -3,7 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <DefineConstants>$(DefineConstants);CB_CLIENT;CB_IL2CPP</DefineConstants>
     <NuGetAudit>false</NuGetAudit>
-    <PathMap>$(MSBuildProjectDirectory)=/_/Roles/$(AssemblyName)</PathMap>
+    <!-- Linked SDK files live outside the role project. Use the same virtual SDK root
+         as the client so their portable PDB paths cannot change the DLL per checkout. -->
+    <PathMap>$(MSBuildProjectDirectory)=/_/Roles/$(AssemblyName),$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../SDK'))=/_/Bridge</PathMap>
   </PropertyGroup>
   <Import Project="../SDK/Il2Cpp.props" />
   <ItemGroup>

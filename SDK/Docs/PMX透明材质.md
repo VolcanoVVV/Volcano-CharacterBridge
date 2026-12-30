@@ -1,6 +1,8 @@
 # PMX 透明材质 · SDK 0.8.38
 
-适用于空白 AuthorKit 的 PMX 导入流程。原件和贴图留在原处。每个角色在单独的新版 SDK 副本制作，先运行 Kit.ps1 的 Scan，再用 Mapping.html 同时打开 Mapping.json 和 Inspection.json。新建映射默认启用专属 Shader，角色包能携带此次材质逻辑。选择共用 Shader 时，客户端也需使用这版构建的 characterbridge-render.bundle。
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/PMX%E9%80%8F%E6%98%8E%E6%9D%90%E8%B4%A8.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
+按[制作手册](../../docs/roles/README.md)扫描、核对映射、转换并回读。下列规则用于复核透明槽。
 
 ## 先试一件 PVC 雨衣
 

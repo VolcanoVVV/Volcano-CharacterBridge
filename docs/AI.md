@@ -1,6 +1,6 @@
 # CharacterBridge 5.0 接手执行书
 
-[人工手册](README.md) · [仓库规则](../AGENTS.md) · [模块界限](architecture/界限.md) · [原始资料](reference/README.md)
+[耦合审计](architecture/耦合审计.md) · [人工手册](README.md) · [仓库规则](../AGENTS.md) · [模块界限](architecture/界限.md) · [原始资料](reference/README.md)
 
 ## 开始时做一次分流
 

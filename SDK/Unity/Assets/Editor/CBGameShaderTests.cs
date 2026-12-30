@@ -93,7 +93,7 @@ public static class CBGameShaderTests {
     pairs++;
    }
   }
-  Require(games.Count==7&&pairs==14,"Incomplete shader matrix");
+  Require(games.Count==8&&pairs==16,"Incomplete shader matrix");
   Debug.Log("CB2 MATRIX PASS games="+games.Count+" scene_pairs="+pairs+" stable="+stable);
  }
 }

@@ -57,9 +57,10 @@ internal sealed partial class WorkshopRuntime : IDisposable
     {
         if (!diagnosticsEnabled) return;
         diagnosticsEnabled = showFoundation = compatibilityOpen = false;
+        ResetSkyStudy();
+        Portrait.Compare33 = Portrait.CompareV2 = false;
         if (lastLighting)
         {
-            Portrait.CompareV2 = false;
             Portrait.ObserveLight = null;
             lastLighting = false;
         }
@@ -73,6 +74,26 @@ internal sealed partial class WorkshopRuntime : IDisposable
         log("Workshop diagnostics disabled until re-enabled: " + error);
     }
 
+    readonly Dictionary<string,ExpressionLibrary> libraries = new(StringComparer.Ordinal);
+    internal ExpressionLibrary BindExpressions(string id, string label, FacePose face)
+    {
+        if (!ExpressionBook.Key(id)) return null;
+        // Catalog discovery and live views can bind the same role successively.
+        // Reuse the user's draft and avoid rereading disk on a matching mesh contract.
+        if (libraries.TryGetValue(label,out var prior) && prior.Role==id && prior.Keys.Count==face.channels.Count)
+        {
+            bool same=true;
+            foreach (var c in face.channels)
+                if (!prior.Keys.Contains(c.key)) { same=false; break; }
+            if (same) { prior.Source=face; return prior; }
+        }
+        var library = new ExpressionLibrary(System.IO.Path.GetDirectoryName(Config.ConfigFilePath),id,face,log);
+        libraries[label] = library;
+        return library;
+    }
+
+    internal ExpressionLibrary EditingLibrary => opened ? panel?.EditingLibrary : null;
+    internal ModelWorkshop Assignments;
     internal bool Opened => opened;
     internal bool Register(Profile p)
     {
@@ -117,6 +138,9 @@ internal sealed partial class WorkshopRuntime : IDisposable
             if (row != null) Queue("outfit", row.id);
         };
         panel.closet = closet;
+        panel.Libraries = libraries;
+        panel.ModelNames=packs;
+        panel.Models=Assignments;
         panel.Open(focus);
         RefreshOutfits();
         try

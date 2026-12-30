@@ -78,6 +78,8 @@ static class Tests
 
     internal static void Run(string core, string fixture)
     {
+        AmbientJournalTests.Run();
+        AmbientPolicyTests.Run();
         var menu = new MenuGate(100);
         Check(menu.SearchDue(100) && !menu.SearchDue(1099) && menu.SearchDue(1100), "menu scan throttle");
         Check(menu.Observe(1100, false) == MenuGate.State.Waiting &&
@@ -105,6 +107,8 @@ static class Tests
         typeof(BepInEx.Paths).GetProperty("BepInExConfigPath", flags).SetValue(null, Path.Combine(dir.FullName, "BepInEx.cfg"));
         Discover(core);
         WorkshopParity.Migration(dir.FullName);
+        ExpressionTests.Run(Path.Combine(dir.FullName, "ExpressionTest"));
+        ModelWorkshopTests.Run(Path.Combine(dir.FullName, "ModelTest"));
         CheckJournal(dir.FullName);
         CheckBatch();
         OverviewTests.Run();
@@ -429,6 +433,20 @@ static class Tests
             Check(rendering.Refresh() && rendering.Speech.Phrases && !rendering.Speech.Voip &&
                 rendering.Speech.Strength == 1 && rendering.Speech.Gain == .25f, "speech input isolation");
             Console.WriteLine("PASS speech focus, release, input isolation and gain");
+            var studioOverride = settings.Bind("场景切换", "战局摄影棚光照", false);
+            Check(!studioOverride.Value && !rendering.UseWorldStudio(true, Portrait.Vision.Visible, false),
+                "raid defaults to scene response");
+            foreach (bool forced in new[] { true, false })
+            {
+                studioOverride.Value = forced;
+                Check(rendering.Refresh(), "studio switch refresh");
+                foreach (bool primary in new[] { true, false })
+                foreach (bool hideout in new[] { true, false })
+                foreach (var sensorMode in Enum.GetValues<Portrait.Vision>())
+                    Check(rendering.UseWorldStudio(primary, sensorMode, hideout) ==
+                        (primary && sensorMode == Portrait.Vision.Visible && (forced || hideout)), "world studio routing");
+            }
+            Console.WriteLine("PASS raid scene response, hideout, cameras, sensor isolation and studio override reset");
             var sensor = settings.Bind("环境光照", "跟随夜视与热成像", true);
             var rainWind = settings.Bind("渲染", "雨滴随风偏转", true);
             var rainMotion = settings.Bind("渲染", "雨滴随移动偏转", true);
@@ -677,6 +695,14 @@ static class Tests
         Console.WriteLine("PASS adaptive collision hysteresis and reset");
         var trace = new FrameTrace();
         Check(FrameTrace.Start() == 0, "trace active outside comparison");
+        HeapWindows windows = default;
+        windows.Record(HeapWindow.Draw, 0, 100);
+        windows.Record(HeapWindow.Motion, 100, 104);
+        windows.Record(HeapWindow.Motion, 200, 204);
+        windows.Record(HeapWindow.Upper, HeapWindows.Threshold + 100, 100);
+        Check(windows.sampled == (HeapWindow.Motion | HeapWindow.Upper) && windows.drops == HeapWindow.Upper &&
+            windows.motion == 8 && windows.upper == -HeapWindows.Threshold && FrameTrace.MarkHeap() == 0,
+            "inclusive heap windows, missing counter, cumulative and signed deltas");
         trace.Begin();
         trace.Work.Body = true;
         trace.Motion.Begin(110);
@@ -734,13 +760,14 @@ static class Tests
             var rows = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
             Check(rows.Length == 801, "comparison warmup included in output");
             static string Legacy(string line) => string.Join(",", line.Split(',').Take(25));
-            Check(rows[0].EndsWith("," + StageSample.Columns) &&
-                  rows.All(line => line.Split(',').Length == 25 + StageSample.Columns.Split(',').Length) &&
+            Check(rows[0].EndsWith("," + StageSample.Columns + ",fused_orbits," + HeapWindows.Columns +
+                  ",light31_surfaces,deferred_pixels,deferred_warm_hits") &&
+                  rows.All(line => line.Split(',').Length == 29 + StageSample.Columns.Split(',').Length + HeapWindows.Columns.Split(',').Length) &&
                   rows[1].Split(',')[25] == "body" && rows[800].Split(',')[25] == "action" &&
                   rows[1].Split(',')[36] == "1.7500" && rows[1].Split(',')[39] == "0.1250" &&
                   report.Contains("body   600 帧") && report.Contains("action   200 帧") &&
                   report.Contains("战局显示状态发生变化") && report.Contains("碰撞写回") &&
-                  rows[1].EndsWith(",0.0000,0.6250,0.0000,0.0000,0.0000,0.0000,0.0500,1,315,0,0,0,17,2,0.0000,0.3750,0.1250,0.0000,710,850,42,41,0,0.0000"), "stage breakdown");
+                  rows[1].EndsWith(",0.0000,0.6250,0.0000,0.0000,0.0000,0.0000,0.0500,1,315,0,0,0,17,2,0.0000,0.3750,0.1250,0.0000,710,850,42,41,0,0.0000,0," + default(HeapWindows).Csv() + ",0,0,0"), "stage breakdown");
             Check(Legacy(rows[0]).EndsWith(",native_clips,shader_clips,pooled_targets,extra_regions,body_shadow_pixels,head_shadow_pixels,shadow_draws") &&
                   Legacy(rows[1]).EndsWith(",0,0,0,0,262144,1048576,58") &&
                   Legacy(rows[201]).EndsWith((local ? ",0,1" : ",1,0") + ",1,2,262144,1048576,58") &&
@@ -750,13 +777,15 @@ static class Tests
                 Check(rows[1 + phase * 200].StartsWith($"{phase + 1},{"ABBA"[phase]},100,20.000,"),
                     "comparison mode or first frame");
         }
-        foreach (var project in new[] { FrameBench.Pool, FrameBench.Partition, FrameBench.Shadows })
+        foreach (var project in new[] { FrameBench.Pool, FrameBench.Partition, FrameBench.Shadows, FrameBench.Paired, FrameBench.Orbit })
         {
             var bench = new FrameBench(1) { Project = project };
             for (int phase = 0; phase < 4; phase++)
             {
                 bool b = phase is 1 or 2;
                 Check(bench.Shared && bench.Optimized == b, "budget phase");
+                Check(bench.SeparateFields == (project == FrameBench.Paired && !b), "isolated paired depth");
+                Check(bench.ReplayOrbit == (project == FrameBench.Orbit && !b), "isolated orbit replay");
                 if (project == FrameBench.Pool)
                     Check(bench.UsePool(!b) == b && !bench.UsePartition(true) && bench.ShadowOverride == null, "isolated pool");
                 if (project == FrameBench.Partition)
@@ -767,7 +796,156 @@ static class Tests
                 bench.Step(new FrameSample { Ms = 1000 });
             }
         }
-        Console.WriteLine("PASS workshop ABBA, local composite, warmup, camera motion and CSV");
+        foreach (bool supported in new[] { false, true })
+        {
+            var bench = new FrameBench(4) { Project = FrameBench.Orbit };
+            for (int phase = 0; phase < 4; phase++)
+                for (int i = 0; i < 300; ++i)
+                    bench.Step(new FrameSample { Ms = 20, Targets = 1, Draws = 1,
+                        FusedOrbits = supported && !bench.ReplayOrbit ? 1 : 0 });
+            string report = bench.Report("orbit", out string summary);
+            Check(summary.Contains(supported ? "Within noise" : "Unstable sample") &&
+                  report.Contains("未持续命中") != supported, "orbit workload validation");
+            using var writer = new StringWriter();
+            bench.Csv(writer);
+            var rows = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+            var fusedColumn = Array.IndexOf(rows[0].Split(','), "fused_orbits");
+            Check(fusedColumn >= 0 && rows[1].Split(',')[fusedColumn] == "0" &&
+                  rows[201].Split(',')[fusedColumn] == (supported ? "1" : "0"), "orbit CSV");
+        }
+        foreach (bool supported in new[] { false, true })
+        {
+            var bench = new FrameBench(4) { Project = FrameBench.Paired };
+            for (int phase = 0; phase < 4; phase++)
+                for (int i = 0; i < 300; ++i)
+                    bench.Step(new FrameSample { Ms = 20, Targets = 1, Draws = 1,
+                        BodyPixels = 1048576, HeadPixels = 1048576, Casters = supported && !bench.SeparateFields ? 29 : 58 });
+            string report = bench.Report("paired", out string summary);
+            Check(summary.Contains(supported ? "Within noise" : "Unstable sample") &&
+                  report.Contains("未持续命中") != supported, "paired workload validation");
+        }
+        foreach (var sample in new[] { "valid", "no-op", "view", "deferred", "leak", "off", "changed", "lights" })
+        {
+            var bench = new FrameBench(4) { Project = FrameBench.Scene34 };
+            for (int phase = 0; phase < 4; phase++)
+            for (int i = 0; i < 300; i++)
+            {
+                bool b = phase is 1 or 2;
+                Check(bench.LightingTrial == b && bench.UnifiedOverride == true && !bench.DeferredOverride && bench.Shared,
+                    "3.4 isolated overrides");
+                bench.Step(new FrameSample { Ms = 20, Targets = 1, Draws = 1, Casters = 2,
+                    Lamps34 = sample == "lights" && phase == 3 ? 0 : 1,
+                    UnifiedSurfaces = sample == "view" || sample == "off" && !b ? 0 : 1,
+                    Requested34 = sample == "leak" ? 3 : !b || sample == "no-op" ? 0 : sample == "changed" && phase == 2 ? 1 : 3,
+                    IncidentPixels = sample == "deferred" ? 64 : 0 });
+            }
+            Check(bench.LightingTrial == null && bench.Done, "release 3.4 timer");
+            string text = bench.Report("paint", out string summary);
+            Check(summary.Contains(sample == "valid" ? "Within noise" : sample == "no-op" ? "Same workload" : "Unstable sample")
+                && text.Contains("同一套资源"), "3.4 exposure check " + sample);
+            if (sample != "valid") continue;
+            using var writer = new StringWriter();
+            bench.Csv(writer);
+            var rows = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+            Check(rows[0].EndsWith(",paint34_requests,lights34") && rows[1].EndsWith(",0,1") &&
+                  rows[201].EndsWith(",3,1") && rows[601].EndsWith(",0,1"), "3.4 sampling CSV");
+        }
+        Console.WriteLine("PASS lighting 3.4 ABBA, same resources, guards, restore and CSV");
+        foreach (var sample in new[] { "valid", "no-op", "view", "deferred", "leak", "off", "changed", "lights" })
+        {
+            var bench = new FrameBench(4) { Project = FrameBench.Scene35 };
+            for (int phase = 0; phase < 4; phase++)
+            for (int i = 0; i < 300; i++)
+            {
+                bool b = phase is 1 or 2;
+                Check(bench.ShelterTrial == b && bench.LightingTrial == null && bench.UnifiedOverride == true && !bench.DeferredOverride && bench.Shared,
+                    "3.5 isolated overrides");
+                bench.Step(new FrameSample { Ms = 20, Targets = 1, Draws = 1, Casters = 2,
+                    SkyQueries = 9, Lamps34 = sample == "lights" && phase == 3 ? 0 : 1,
+                    UnifiedSurfaces = sample == "view" || sample == "off" && !b ? 0 : 1,
+                    Requested35 = sample == "leak" ? 3 : !b || sample == "no-op" ? 0 : sample == "changed" && phase == 2 ? 1 : 3,
+                    IncidentPixels = sample == "deferred" ? 64 : 0 });
+            }
+            Check(bench.ShelterTrial == null && bench.Done, "release 3.5 timer");
+            string text = bench.Report("paint", out string summary);
+            Check(summary.Contains(sample == "valid" ? "Within noise" : sample == "no-op" ? "Same workload" : "Unstable sample")
+                && text.Contains("同一套资源"), "3.5 exposure check " + sample);
+            if (sample != "valid") continue;
+            using var writer = new StringWriter();
+            bench.Csv(writer);
+            var rows = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+            Check(rows[0].EndsWith(",day35_requests,lights35,sky_queries") && rows[1].EndsWith(",0,1,9") &&
+                  rows[201].EndsWith(",3,1,9") && rows[601].EndsWith(",0,1,9"), "3.5 sampling CSV");
+        }
+        Console.WriteLine("PASS lighting 3.5 ABBA, same resources, guards, restore and CSV");
+        {
+            var skyLog = new SkyTrace();
+            var reading = new Portrait.SkyReading {
+                actor = 42, now = 1, lastQuery = 1, epoch = 4, hits = 1, path = new[] {
+                    new Portrait.SkyHit {kind = Portrait.SkyRay.Roof, distance = 4.75f, layer = 19, limit = 28}
+                }
+            };
+            var sample = new Portrait.LightReport { dayReading = reading, id = "A\"B", path = "main", preview = true };
+            Check(!skyLog.Add(sample, "x") && skyLog.Count == 0,"skip preview");
+            sample.preview = false;
+            sample.host = true;
+            Check(!skyLog.Add(sample, "x") && skyLog.Count == 0,"skip host");
+            sample.host = false;
+            Check(!skyLog.Add(sample, "=x\nz") && skyLog.Count == 1, "first observed sky query");
+            reading.now += .02f;
+            reading.path[0].layer = 3;
+            Check(!skyLog.Add(sample, "dup") && skyLog.Count == 1, "cap capture rate");
+            reading.now += .04f;
+            Check(!skyLog.Add(sample, "x") && skyLog.Count == 2, "new observation without query");
+            reading.epoch++;
+            Check(!skyLog.Add(sample, "x") && skyLog.Count == 3, "new world");
+            using var data = new StringWriter();
+            using var rays = new StringWriter();
+            skyLog.Write(data, rays);
+            var rows = data.ToString().Split(Environment.NewLine,StringSplitOptions.RemoveEmptyEntries);
+            var hits = rays.ToString().Split(Environment.NewLine,StringSplitOptions.RemoveEmptyEntries);
+            Check(rows.Length == 4 && rows[1].StartsWith("1.00000,0,4,42,\"A\"\"B\",\"'=x z\",")
+                && rows.All(x => x.Split(',').Length == rows[0].Split(',').Length), "escaped immutable skyLog");
+            Check(hits.Length == 3 && hits[1].EndsWith(",4.7500,19") && hits[2].EndsWith(",4.7500,3"),
+                "snapshot, ray reuse and invalidation");
+            reading.hits = 0;
+            for (int i = 4; i <= 1801; i++)
+            {
+                reading.now += .1f;
+                Check(skyLog.Add(sample,"cam") == (i >= 1800) && skyLog.Count == Math.Min(i,1800), "bounded skyLog");
+            }
+            Console.WriteLine("PASS voluntary sky capture, throttling, detached snapshots and capacity");
+        }
+        foreach (var project in new[] { FrameBench.Scene31, FrameBench.Deferred })
+        foreach (var sample in new[] { "valid", "off", "dark", "miss", "leak" })
+        {
+            if (project == FrameBench.Scene31 && sample is "dark" or "miss") continue;
+            var bench = new FrameBench(4) { Project = project };
+            for (int phase = 0; phase < 4; phase++)
+            for (int i = 0; i < 300; i++)
+            {
+                bool b = phase is 1 or 2, native = project == FrameBench.Deferred && b;
+                bool enhanced = project == FrameBench.Deferred || b;
+                Check(bench.UnifiedOverride == enhanced && bench.DeferredOverride == native &&
+                      bench.VerifyIncident == (native && i < 100) && bench.IncidentRound == (native ? phase : 0),
+                      "isolated lighting overrides");
+                bench.Step(new FrameSample { Ms = 20, Targets = 1, Draws = 1,
+                    UnifiedSurfaces = enhanced && sample != "off" ? 1 : 0,
+                    IncidentPixels = (native && sample != "miss" || sample == "leak") ? 196608 : 0,
+                    IncidentCheck = native && sample != "dark" ? 263 : 0 });
+            }
+            string report = bench.Report("lighting", out string summary);
+            Check(summary.Contains(sample == "valid" ? "Within noise" : "Unstable sample"), "lighting workload " + sample);
+            if (sample == "valid" && project == FrameBench.Deferred)
+            {
+                Check(report.Contains("1.500 MiB") && report.Contains("263 / 1024"), "native cost and validity");
+                using var writer = new StringWriter();
+                bench.Csv(writer);
+                var rows = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+                Check(rows[1].EndsWith(",1,0,0") && rows[201].EndsWith(",1,196608,263"), "native CSV");
+            }
+        }
+        Console.WriteLine("PASS workshop ABBA, paired depth, orbit coverage, local composite, lighting coverage, warmup, camera motion and CSV");
     }
 
     // Resolve the installed interop overloads without installing patches or
@@ -778,7 +956,7 @@ static class Tests
         const BindingFlags instance = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         const BindingFlags callbacks = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
         var patches = client.GetTypes().Where(t => !t.IsAbstract && t.IsSubclassOf(typeof(ModulePatch))).ToArray();
-        Check(patches.Length == 32, "Review 5.0 patch inventory");
+        Check(patches.Length == 39, "Review 5.0 patch inventory");
         var seen = new HashSet<(MethodInfo, bool)>();
         foreach (var type in patches)
         {

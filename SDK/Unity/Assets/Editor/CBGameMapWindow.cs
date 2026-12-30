@@ -137,6 +137,7 @@ public sealed class CBGameMapWindow:EditorWindow {
   for(int j=0;j<4;j++)channels[j]=(Texture2D)EditorGUILayout.ObjectField("RGBA"[j].ToString(),channels[j],typeof(Texture2D),false);
   defaults=EditorGUILayout.Vector4Field("空通道常数",defaults);
   if(GUILayout.Button("合并 RGBA"))Output(()=>CBGameMaps.Pack(channels,defaults));
+  if(GUILayout.Button("脸影扫灯与标注检查"))CBFaceSweep.Open();
   EditorGUILayout.HelpBox("生成后拖到工作室的色带或通道贴图栏。按实际用途选解码方式。\n"+message,MessageType.Info);
  }
 }

@@ -17,7 +17,7 @@ internal sealed class UpperContactSolver {
  readonly float[] pressure=new float[8],demand=new float[8];
  readonly int[] shape=new int[8];
  bool written;
- static float Ramp(float a,float b,float x)=>EquipmentProfile.Ramp(a,b,x);
+ static float Ramp(float a,float b,float x)=>M.Smooth(a,b,x);
  sealed class Arm {
   public Transform upper,elbow,hand;
   public readonly Transform[] finger=new Transform[15];
@@ -137,47 +137,47 @@ internal sealed class UpperContactSolver {
  public void Reset(){Clear();foreach(var arm in arms)arm?.Forget();Array.Clear(pressure,0,8);}
  Vector3 ePush,wPush;
  static void Project(ref Vector3 sum,Vector3 dir,float amount){
-  sum+=dir*Mathf.Max(0,amount-Vector3.Dot(sum,dir));
+  sum=M.Add(sum,M.Mul(dir,Math.Max(0,amount-M.Dot(sum,dir))));
  }
  void Probe(Vector3 point,float radius,float t,bool record){
   float margin=cfg.radius*1.32f+radius;
-  if(point.z<cfg.front-margin||Mathf.Abs(point.y-cfg.height)>margin+cfg.lowerExtension||Mathf.Abs(point.x)>cfg.halfWidth+margin+cfg.sideExtension)return;
+  if(point.z<cfg.front-margin||Math.Abs(point.y-cfg.height)>margin+cfg.lowerExtension||Math.Abs(point.x)>cfg.halfWidth+margin+cfg.sideExtension)return;
   for(int side=0;side<2;side++){
-   var rel=point-centers[side];
+   var rel=M.Sub(point,centers[side]);
    float outward=side==0?-1:1;
-   float x=rel.x-outward*Mathf.Clamp(outward*rel.x,0,cfg.sideExtension);
-   float y=rel.y<0?Mathf.Min(0,rel.y+cfg.lowerExtension)*.835f:rel.y*.90f;
+   float x=rel.x-outward*Math.Min(cfg.sideExtension,Math.Max(0,outward*rel.x));
+   float y=rel.y<0?Math.Min(0,rel.y+cfg.lowerExtension)*.835f:rel.y*.90f;
    float z=rel.z;
-   float distance=Mathf.Sqrt(x*x+y*y+z*z);
-   float edge=Ramp(.40f,.94f,-rel.y/cfg.radius)*Ramp(.30f,1.43f,Mathf.Abs(point.x)/cfg.halfWidth);
+   float distance=MathF.Sqrt(x*x+y*y+z*z);
+   float edge=Ramp(.40f,.94f,-rel.y/cfg.radius)*Ramp(.30f,1.43f,Math.Abs(point.x)/cfg.halfWidth);
    float depth=cfg.radius*(1+.064f*edge)+radius-distance;
    if(depth<=0)continue;
-   float contact=Ramp(-.73f,.05f,z/cfg.radius+Mathf.Min(.42f,cfg.sideExtension/cfg.radius));
+   float contact=Ramp(-.73f,.05f,z/cfg.radius+Math.Min(.42f,cfg.sideExtension/cfg.radius));
    if(contact<=0)continue;
-   var normal=new Vector3(x*.92f,y*.34f,Mathf.Max(.48f*cfg.radius,z+.14f*cfg.radius)).normalized;
+   var normal=M.Normal(new Vector3{x=x*.92f,y=y*.34f,z=Math.Max(.48f*cfg.radius,z+.14f*cfg.radius)});
    if(record){
-    float h=y/Mathf.Max(.63f*cfg.radius,distance),v=Mathf.Abs(point.x);
+    float h=y/Math.Max(.63f*cfg.radius,distance),v=Math.Abs(point.x);
     for(int j=0;j<4;j++){
      float dx=((v-cfg.halfWidth)/cfg.radius-((j&1)==0?-.43f:.525f))/1.35f;
      float dy=(h-((j&2)==0?-.39f:.39f))/.95f;
      float influence=Mathf.Exp(-.87f*(dx*dx+dy*dy));
-     float value=contact*Mathf.Min(1,depth*1.07f/cfg.depth)*influence;
-     int k=side*4+j;demand[k]=Mathf.Max(demand[k],value);
+     float value=contact*Math.Min(1,depth*1.07f/cfg.depth)*influence;
+     int k=side*4+j;demand[k]=Math.Max(demand[k],value);
     }
    }
-   float compress=shape[0]<0?0:Mathf.Min(.59f*cfg.depth,depth*.56f)*cfg.pressure;
-   float push=contact*Mathf.Max(0,depth-compress)*1.04f;
+   float compress=shape[0]<0?0:Math.Min(.59f*cfg.depth,depth*.56f)*cfg.pressure;
+   float push=contact*Math.Max(0,depth-compress)*1.04f;
    if(push<=0)continue;
-   float factor=1/Mathf.Max(.60f,t*t+(1-t)*(1-t));
+   float factor=1/Math.Max(.60f,t*t+(1-t)*(1-t));
    Project(ref ePush,normal,push*(1-t)*factor);
    Project(ref wPush,normal,push*t*factor);
   }
  }
  void Sample(Arm a,Matrix4x4 to,Vector3 e,Vector3 w,bool record){
-  ePush=wPush=Vector3.zero;
+  ePush=wPush=default;
   for(int n=0;n<=10;n++){
    float t=.1f*n;
-   Probe(Vector3.Lerp(e,w,t),cfg.Forearm(t),t,record);
+   Probe(M.Lerp(e,w,t),cfg.Forearm(t),t,record);
   }
   a.SampleFingers(to);
   if(a.Has(6))Probe(M.Mix(w,a.points[6],.55f),unit*.69f,1,record);
@@ -201,8 +201,8 @@ internal sealed class UpperContactSolver {
   foreach(var arm in arms){
    if(arm==null)continue;
    float gain=cfg.correction*Mathf.Clamp01(dance);
-   Vector3 origin=to.MultiplyPoint3x4(arm.hand.position);
-   Vector3 startElbow=to.MultiplyPoint3x4(arm.elbow.position);
+   Vector3 origin=M.Point(to,arm.hand.position);
+   Vector3 startElbow=M.Point(to,arm.elbow.position);
    for(int pass=0;pass<4;pass++){
     var elbow=pass==0?startElbow:M.Point(to,arm.elbow.position);
     var wrist=pass==0?origin:M.Point(to,arm.hand.position);
@@ -221,15 +221,15 @@ internal sealed class UpperContactSolver {
      }
      wPush+=avoid*accessory.Clearance;ePush+=avoid*(.55f*accessory.Clearance);
     }
-    if(gain<=0||ePush.sqrMagnitude+wPush.sqrMagnitude<1e-7f)break;
+    if(gain<=0||M.Dot(ePush,ePush)+M.Dot(wPush,wPush)<1e-7f)break;
     if(pass==0)arm.Begin();
     // Allow longitudinal wrist corrections to flex the elbow instead of
     // forcing the wrist through the lower edge of the garment.
-    var axis=(wrist-elbow).normalized;
-    var along=Vector3.Dot(wPush,axis)*axis;
-    var a=elbow+Vector3.ClampMagnitude(ePush+.68f*along,unit)*gain;
-    var b=origin+Vector3.ClampMagnitude(wrist-origin+Vector3.ClampMagnitude(wPush,unit)*gain,limit);
-    arm.Fit(from.MultiplyPoint3x4(a),from.MultiplyPoint3x4(b));
+    var axis=M.Normal(M.Sub(wrist,elbow));
+    var along=M.Mul(axis,M.Dot(wPush,axis));
+    var a=M.Add(elbow,M.Mul(M.Limit(M.Add(ePush,M.Mul(along,.68f)),unit),gain));
+    var b=M.Add(origin,M.Limit(M.Add(M.Sub(wrist,origin),M.Mul(M.Limit(wPush,unit),gain)),limit));
+    arm.Fit(M.Point(from,a),M.Point(from,b));
    }
    arm.Finish(to,startElbow,origin,dt,reset,gain);
   }

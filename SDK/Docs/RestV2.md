@@ -1,5 +1,7 @@
 # CharacterBridge 0.8.68.22 · 席德面部阴影与稳定顶点坐标
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/RestV2.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 本次在 4.1debug 的 Lighting 3.0 环境验证。席德沿用绝区零 4.0 的光照风格，角色包与客户端配套更新。仅供本地测试。源代码、第三方内容和模型分别遵循各自随附声明，勿把本地素材包并入公开 SDK。
 
 ## 进游戏复核

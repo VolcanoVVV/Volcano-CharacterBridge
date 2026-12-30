@@ -14,6 +14,8 @@ public static class CBGameShader {
   return GameKey(look.name);
  }
  internal static bool Supports(string key)=>CBStyleProfile.Presets.Any(p=>GameKey(p.name)==key);
+ // SDK-only entries are explicit, isolated Gen2 modules outside the frozen Host1 table.
+ internal static bool AdditionalModule(string key)=>key=="Gouache";
  static string GameKey(string name){
   switch(name){
    case "经典卡通/原神":return "Genshin";
@@ -23,6 +25,7 @@ public static class CBGameShader {
    case "混合光照/鸣潮":return "WutheringWaves";
    case "混合光照/明日方舟：终末地":return "Endfield";
    case "混合光照/异环":return "Neverness";
+   case "原创/淡彩":return "Gouache";
    default:throw new InvalidDataException("未知或已停用的游戏预设 "+name);
   }
  }
@@ -50,6 +53,7 @@ public static class CBGameShader {
   if(generation==Generation.Second){
    if(Key(copy)=="Endfield"&&!copy.ef25)EF25Studio.Enable43(copy);
    if(Key(copy)=="StarRail")copy.artInk=true;
+   if(Key(copy)=="Gouache"&&look.generation!=generation)copy.faceShadow2=true;
    // A new default is applied only on explicit migration or preset selection.
    if(copy.name=="混合光照/鸣潮" && copy.waveTone==CBStyleProfile.Presets.Single(v=>v.name==copy.name).waveTone)
     copy.waveTone=new Vector4(.28f,.16f,1,.8f);

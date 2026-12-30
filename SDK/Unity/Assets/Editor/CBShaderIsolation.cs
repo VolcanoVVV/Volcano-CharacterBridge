@@ -45,6 +45,15 @@ internal sealed class CBShaderIsolation {
    if(light3){
     const string hook="night*=lerp(1.,1.18-.24*saturate(_CBSceneState.x),1-sensor);";
     if(!response.Contains(hook))throw new InvalidDataException("Lighting 3.0 ABI");
+    // Keep the V2 source and Host1 immutable. The injected module becomes
+    // part of the generated shader ID. Zero uniforms retain the old ABI.
+    var paint=Read("Assets/CBStyles/SceneLight31.cginc");
+    const string bands="float4 CBResponseBands(";
+    const string pixel="CBResponseBands(wp,n,UnityWorldSpaceViewDir(wp),_CBReceiver,dim)";
+    if(Digest(paint)!="d8e2f2d2270b7ffea843e027303c85a4338737a2b2a58525260dfc5eab726787"||
+       !response.Contains(bands)||!response.Contains(pixel))throw new InvalidDataException("Lighting 3.1 ABI");
+    response=response.Replace(bands,paint+"\n"+bands)
+     .Replace(pixel,"CBResponseBands(wp,CBPaintNormal(n,_CBReceiver),UnityWorldSpaceViewDir(wp),_CBReceiver,dim)");
     response=response.Replace("float4 _CBReceiver,_CBSceneLeft,_CBSceneRight;",
      "float4 _CBReceiver,_CBSceneLeft,_CBSceneRight;\n#include \"Assets/Shared/SceneLightV3.cginc\"")
      .Replace("UNITY_BRANCH if(dim<=0)return bright;",
@@ -65,6 +74,14 @@ internal sealed class CBShaderIsolation {
   // Versioned shared adapter. Check both the immutable host and the opt-in
   // implementation. Its content participates in the generated module ID.
   if(face2&&light3&&path=="PortraitSurface.cginc")return CBFaceScene.Adapt(src,CBFacePriority.Owner(key));
+  if(path=="ActorShadows.cginc"){
+   // Check Host1 above even when emitting a receiver with the new filter.
+   // Both reviewed sources participate in the role's dependency graph.
+   var receiver=Read("Assets/ActorShadows.cginc");
+   if(Digest(receiver)!="c115ed44fdbd0752b824762cb8c8d9334ccc730a2a48867eb9fa9959703bb5ff")
+    throw new InvalidDataException("Shared self shadow adapter mismatch");
+   return receiver;
+  }
   if(path=="CBStyles/SceneLightV2.cginc"){
    return SceneSource(light3);
   }
@@ -72,15 +89,30 @@ internal sealed class CBShaderIsolation {
   if(path==Gen+"Dispatch.cginc"){
    if(face2)src=CBFacePriority.Dispatch(src,key,light3);
    int start=src.IndexOf("#if defined(CB_GAME_",StringComparison.Ordinal);
-   int end=src.IndexOf("#else",start,StringComparison.Ordinal);
+   int end=start<0?-1:src.IndexOf("#else",start,StringComparison.Ordinal);
+   if(start<0||end<=start||src.IndexOf("#if defined(CB_GAME_Genshin)",StringComparison.Ordinal)!=start||
+      src.LastIndexOf("#if defined(CB_GAME_Genshin)",StringComparison.Ordinal)!=start||
+      src.IndexOf("#else\n #error Unknown character shading module",StringComparison.Ordinal)!=end)
+    throw new InvalidDataException("Unexpected Gen2 dispatch table");
    string include="#include \""+key+".cginc\"";
-   if(!src.Substring(start,end-start).Contains(include))throw new InvalidDataException("Missing game "+key);
+   var table=src.Substring(start,end-start);
+   if(CBGameShader.AdditionalModule(key)){
+    if(table.Contains(include)||!File.Exists("ShaderSources/Games/"+key+"/"+Gen+key+".cginc"))
+     throw new InvalidDataException("Missing or duplicate SDK style "+key);
+   }else if(!table.Contains(include)||table.IndexOf(include,StringComparison.Ordinal)!=table.LastIndexOf(include,StringComparison.Ordinal))
+    throw new InvalidDataException("Missing or duplicate game "+key);
    return src.Substring(0,start)+"#if defined(CB_GAME_"+key+")\n "+include+"\n"+src.Substring(end);
   }
   return src;
  }
  internal string Template(string file)=>Source(file+".shader.txt");
  string Source(string path){
+  if(path=="CBStyles/TerminatorV1.cginc"){
+   var filter=Read("Assets/"+path);
+   if(Digest(filter)!="0c4ebdd66500855e3614dd1378089b6d597a52997310c64278e81f3ac0a18a4f")
+    throw new InvalidDataException("Unreviewed self shadow filter");
+   return filter;
+  }
   if(face2&&light3&&path=="Shared/FaceLightV1.cginc")return Read("ShaderSources/"+path);
   if(face2&&light3&&path=="Shared/FaceScene.cginc"){
    var scene=Read("ShaderSources/"+path);
@@ -166,7 +198,8 @@ internal sealed class CBShaderIsolation {
    }
    if(!graph.ContainsKey("Shared/SceneLightV3.cginc")||!shader.Contains("\"CBVisibility\"=\"1\""))
     throw new InvalidDataException("Expected Lighting 3.0 inline receiver");
-   shader=shader.Replace("\"CBVisibility\"=\"1\"","\"CBVisibility\"=\"1\" \"CBLighting\"=\"3\"");
+   if(!response.Contains("CBPaintNormal(n,_CBReceiver)"))throw new InvalidDataException("Missing Lighting 3.1 receiver");
+   shader=shader.Replace("\"CBVisibility\"=\"1\"","\"CBVisibility\"=\"1\" \"CBLighting\"=\"3\" \"CBScene31\"=\"1\"");
   }
   string id=Digest(string.Join("\n",graph.Select(p=>p.Key+" "+Digest(p.Value)))).Substring(0,20);
   string root="Assets/CBGenerated/Modules/"+key+"/"+id+"/";

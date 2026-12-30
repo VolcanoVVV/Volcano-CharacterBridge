@@ -108,8 +108,15 @@ internal static class WorkshopParity
             "描边强度", "配色融合", "手持与背负武器", "效果混合", "渲染模式",
             "游戏风格", "装备亮度", "装备渲染诊断", "自动配色", "最远距离");
         Expect("Lighting 3.0", "画面测光", "间接光权重", "自适应光照", "自适应强度");
+        int previous = count;
+        Expect("场景切换", "平滑自阴影");
+        Expect("室内与夜间", "顶灯面部漫反射", "彩灯下保留本色", "夜空冷色调（实验）");
+        Expect("诊断", "光照 3.3 对比按键");
+        int v34 = count;
+        Expect("日间室外", "日间漫射", "檐下开口检测");
+        Expect("诊断", "日间光照对照", "暂存天光漫射", "记录战局光照");
         if (missing.Count != 0)
             throw new InvalidDataException("Missing legacy options " + string.Join(", ", missing));
-        Console.WriteLine($"PASS workshop 4.1 common bindings={count} before opening panel");
+        Console.WriteLine($"PASS workshop 4.1 common bindings={previous} before opening panel, lighting 3.4 additions={v34-previous}, 3.5 additions={count-v34}");
     }
 }

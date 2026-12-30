@@ -4,6 +4,7 @@ param(
     [string]$Editor = $env:CB_UNITY,
     [switch]$VerifyInputs,
     [string]$RecipeEditor,
+    [ValidatePattern('^[A-Za-z][A-Za-z0-9]{1,29}$')][string]$RecipeModule,
     [switch]$PassThru,
     [switch]$BuildBundles,
     [switch]$WithDance,
@@ -11,7 +12,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($WithDance -and !$BuildBundles) { throw '-WithDance requires -BuildBundles.' }
-if ($RecipeEditor -and $BuildBundles) { throw 'Recipe script checks are compile-only.' }
+if ($RecipeModule -and $RecipeEditor) { throw 'Select a recipe folder or one module only.' }
+if (($RecipeEditor -or $RecipeModule) -and $BuildBundles) { throw 'Recipe script checks are compile-only.' }
 if (!$Editor) { throw 'Set CB_UNITY or pass -Editor.' }
 $exe = Get-Item -LiteralPath $Editor
 if ($exe.Name -ne 'Unity.exe' -or $exe.VersionInfo.ProductVersion -notmatch '^6000\.5\.7f1([ _]|$)') {
@@ -66,11 +68,17 @@ if ($RecipeEditor) {
         throw 'Expected a local Recipes/<role>/Editor directory.'
     }
     $role = $folder.Parent.Name
+} elseif ($RecipeModule) {
+    $role = $RecipeModule
+}
+if ($RecipeEditor -or $RecipeModule) {
     $module = Join-Path (Split-Path $sdk -Parent) "RolePacks/$role"
     Assert-CbPlainPath $module -IgnorePins
     $dest = Join-Path $project "Assets/Recipes/$role/Editor"
     [void][IO.Directory]::CreateDirectory($dest)
-    $receipt = foreach ($sourceRoot in $module,$folder.FullName) {
+    $roots = @($module)
+    if ($RecipeEditor) { $roots += $folder.FullName }
+    $receipt = foreach ($sourceRoot in $roots) {
         $isModule = $sourceRoot -eq $module
         if (!$isModule -and (Get-ChildItem -LiteralPath $sourceRoot -Directory -Force)) {
             throw 'Nested recipe scripts require a separate review.'

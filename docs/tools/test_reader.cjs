@@ -22,7 +22,8 @@ async function main() {
       await page.goto(file);
       await page.waitForSelector('html.js');
       assert.equal(await page.locator('article:visible').count(), 1);
-      assert.equal(await page.locator('#toc a:not([hidden])').count(), 11);
+      assert.equal(await page.locator('#toc a:not([hidden])').count(), 12);
+      assert.equal(await page.locator('#toc a[href="#coupling"]').count(), 1);
       if (process.env.CB_BOOK_SHOTS) {
         await page.screenshot({path: path.join(process.env.CB_BOOK_SHOTS, 'reader-' + width + '.png')});
       }
@@ -88,7 +89,7 @@ async function main() {
     }
     const plain = await browser.newPage({javaScriptEnabled: false, offline: true});
     await plain.goto(file);
-    assert.equal(await plain.locator('article:visible').count(), 18);
+    assert.equal(await plain.locator('article:visible').count(), 19);
     await plain.close();
     assert.deepEqual(errors, []);
     console.log('PLAIN HTML PASS with scripting disabled');

@@ -30,6 +30,11 @@ internal static class LocalRoles
             try
             {
                 if (!ReferenceEquals(module, RoleModule.Find(id))) throw new InvalidDataException(id + " register");
+                var skin = module.LowLightSkin;
+                if (id == "Daniya" && (skin.x != .237f || skin.y != .049f || skin.z != .18f || skin.w != .051f))
+                    throw new InvalidDataException("Daniya low-light palette");
+                if (id == "Perlica" && (skin.x != 0 || skin.y != 0 || skin.z != 0 || skin.w != 0))
+                    throw new InvalidDataException("Unexpected skin preset on the control role");
                 var file = new ConfigFile(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N") + ".cfg"), false)
                     { SaveOnConfigSet = false };
                 var role = new RoleSettings { label = id };

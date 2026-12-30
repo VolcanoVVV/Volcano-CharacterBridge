@@ -13,12 +13,13 @@ internal sealed class PlayerRoster
 {
     static readonly EBodyModelPart[] parts = { EBodyModelPart.Head, EBodyModelPart.Body, EBodyModelPart.Feet, EBodyModelPart.Hands };
 
-    sealed class Member
+    internal sealed class Member
     {
         internal readonly LoddedSkin[] roots = new LoddedSkin[parts.Length];
         internal readonly List<SkinnedMeshRenderer> skins = new();
         internal Player player;
-        internal int seen;
+        internal int seen,version;
+        internal double modelRoll;
         internal bool dirty = true;
     }
 
@@ -29,7 +30,14 @@ internal sealed class PlayerRoster
     readonly Action<string> log;
     GameWorld world;
     long next;
-    int generation;
+    int generation,revision;
+    int raidSalt=System.Random.Shared.Next();
+    // An inactive LOD or swapped PlayerBody can drop out of the roster.
+    // A repeat registration of the same actor in this raid keeps its roll.
+    internal static double ModelRoll(int salt,int actor)=>unchecked((uint)HashCode.Combine(salt,actor))/4294967296d;
+    internal Dictionary<PlayerBody,Member>.ValueCollection Candidates=>members.Values;
+    internal bool Current(PlayerBody body,Player player,int version)=>
+        members.TryGetValue(body,out var row) && !row.dirty && row.version==version && row.player==player;
     bool reported;
     bool localReady;
     EPointOfView localView;
@@ -42,6 +50,7 @@ internal sealed class PlayerRoster
 
     internal GameWorld World => world;
     internal bool InWorld => world;
+    internal bool InHideout { get; private set; }
     internal bool IsWorld(GameWorld current) => world == current;
     internal bool Tracked(PlayerBody body) => members.ContainsKey(body);
     internal bool Owns(SkinnedMeshRenderer skin) => owners.ContainsKey(skin);
@@ -83,7 +92,11 @@ internal sealed class PlayerRoster
     {
         if (!members.TryGetValue(body, out var member))
             members.Add(body, member = new Member());
-        member.dirty |= member.player != player;
+        if(member.player!=player)
+        {
+            member.modelRoll=ModelRoll(raidSalt,player.GetInstanceID());
+            member.dirty=true;
+        }
         member.player = player;
         var slots = body.BodySkins;
         for (int i = 0; i < parts.Length; ++i)
@@ -113,6 +126,7 @@ internal sealed class PlayerRoster
                 observe(skin, true);
             }
         }
+        member.version=++revision;
         member.dirty = false;
         member.seen = generation;
     }
@@ -145,6 +159,7 @@ internal sealed class PlayerRoster
             {
                 Clear();
                 world = current;
+                InHideout = current && current.TryCast<HideoutGameWorld>();
                 log(current ? "Player roster active" : "Player roster released");
             }
             if (!current) return;
@@ -190,6 +205,8 @@ internal sealed class PlayerRoster
         expired.Clear();
         next = 0;
         world = null;
+        InHideout = false;
+        raidSalt=System.Random.Shared.Next();
         localReady = reported = false;
     }
 }

@@ -115,5 +115,83 @@ Shader "Hidden/CharacterBridge/EyeFilm" {
    }
    ENDCG
   }
+  // Additional geometry passes, submitted only for authored expression weights.
+  // Position is evaluated in the animated head's original mesh space.
+  CGINCLUDE
+  #include "UnityCG.cginc"
+  float4x4 _CBMoodBind;
+  float4 _CBMoodEyes, _CBMoodLeft, _CBMoodRight, _CBMoodParams, _CBMoodColor;
+  struct MoodOut { float4 pos:SV_POSITION; float3 local:TEXCOORD0; float iris:TEXCOORD1; };
+  MoodOut MoodVert(float4 v:POSITION,float4 rest:TEXCOORD4,float4 fixedRest:COLOR){
+   MoodOut o;
+   o.pos=UnityObjectToClipPos(v);
+   o.local=mul(_CBMoodBind,mul(unity_ObjectToWorld,v)).xyz;
+   float tag=_CBMoodParams.w>1.5?fixedRest.w:rest.w;
+   o.iris=(abs(tag-2)<.02||abs(tag-3)<.02)?1:0;
+   return o;
+  }
+  half4 MoodShade(MoodOut i):SV_Target{
+   float3 p=(i.local-_CBMoodEyes.xyz)/max(_CBMoodEyes.w,.0001);
+   float edge=p.y+.38+.16*smoothstep(.12,1.66,abs(p.x));
+   float blur=max(.085,fwidth(edge));
+   float band=smoothstep(-blur,blur,edge)*(.64+.36*smoothstep(-.46,.68,p.y));
+   float side=(1-smoothstep(1.85,2.45,abs(p.x)))*(1-smoothstep(1.8,2.55,p.y));
+   return half4(lerp(half3(1,1,1),half3(.19,.16,.25),band*side*_CBMoodParams.x),1);
+  }
+  sampler2D _CBMoodSource;
+  float4 _CBMoodUVLeft,_CBMoodUVRight,_CBMoodDye;
+  // Symmetric samples away from the central pupil. A bright, nearly white
+  // reflection should contribute much less than actual iris pigment.
+  float4 MoodSample(float4 uv,float2 offset){
+   float3 rgb=tex2Dlod(_CBMoodSource,float4(uv.xy+offset*uv.zw,0,1)).rgb;
+   float hi=max(rgb.r,max(rgb.g,rgb.b)),lo=min(rgb.r,min(rgb.g,rgb.b));
+   float weight=(.12+saturate(3*(hi-lo)))*(1-.97*smoothstep(.52,.95,lo));
+   return float4(rgb*weight,weight);
+  }
+  float4 MoodPair(float4 uv,float2 offset){
+   return MoodSample(uv,offset)+MoodSample(uv,offset*float2(-1,1));
+  }
+  float3 MoodPigment(float4 uv,float g){
+   float4 mid=MoodPair(uv,float2(.53,0));
+   float4 upper=MoodPair(uv,float2(.42,.43))+mid*.42;
+   float4 lower=MoodPair(uv,float2(.48,-.36))+MoodPair(uv,float2(.27,-.61))+mid*.42;
+   float3 base=lerp(upper.rgb/upper.a,lower.rgb/lower.a,g);
+   return saturate(base*_CBMoodDye.rgb)*_CBMoodColor.w;
+  }
+  half4 MoodIris(MoodOut i):SV_Target{
+   if(_CBMoodParams.z>2.5)clip(i.iris-.9);
+   float4 rect=i.local.x<_CBMoodEyes.x?_CBMoodLeft:_CBMoodRight;
+   float2 q=(i.local.xy-rect.xy)/max(rect.zw,.0001);
+   float d=length(q);
+   float g=smoothstep(-1.,.84,-q.y);
+   float rim=1-.78*smoothstep(.78,.98,d);
+   float4 uv=i.local.x<_CBMoodEyes.x?_CBMoodUVLeft:_CBMoodUVRight;
+   float3 color=_CBMoodColor.rgb;
+   UNITY_BRANCH if(_CBMoodColor.w>0 && uv.z>0)color=MoodPigment(uv,g);
+   color*=(.085+.915*g)*rim;
+   color*=lerp(1.0,.55,_CBMoodParams.x);
+   return half4(color,_CBMoodParams.y);
+  }
+  ENDCG
+  Pass {
+   Name "ExpressionShade"
+   ColorMask RGB ZTest Equal ZWrite Off Cull Off
+   Blend DstColor Zero
+   CGPROGRAM
+   #pragma target 3.5
+   #pragma vertex MoodVert
+   #pragma fragment MoodShade
+   ENDCG
+  }
+  Pass {
+   Name "ExpressionIris"
+   ColorMask RGB ZTest [_CBLidDepth] ZWrite Off Cull Off
+   Blend SrcAlpha OneMinusSrcAlpha
+   CGPROGRAM
+   #pragma target 3.5
+   #pragma vertex MoodVert
+   #pragma fragment MoodIris
+   ENDCG
+  }
  }
 }

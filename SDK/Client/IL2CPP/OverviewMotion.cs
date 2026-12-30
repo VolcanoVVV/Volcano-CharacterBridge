@@ -14,20 +14,70 @@ internal sealed class OverviewMotion : IDisposable {
     internal PmxPlayer Performance => performance;
     internal SecondaryMotion Secondary => secondary;
     internal bool Cull, DistanceLod, AdaptiveContacts;
+    internal bool LensMotion=true;
+    internal bool NativeBlink;
     ContactBudget contactBudget;
     internal MotionContacts.Quality Quality = MotionContacts.Quality.High;
     readonly CharacterDetail detail = new CharacterDetail();
     float springDelta;
     internal bool Far => rig.Detail == CharacterDetail.Level.Far;
 
-    // Render passes compute their own projected distance. Simulation uses a single
-    // stable camera per frame and never inherits the last icon or optic camera.
+    // The host supplies exactly one primary view and one optic. Do not enumerate
+    // Camera.allCameras (UI, cubemaps and shadows must not advance simulation).
+    // A manual optic can be disabled outside Camera.Render. Its last actual
+    // visit is eligible for one frame, only while still registered and visible.
+    internal sealed class LensDemand {
+        Camera observed, cached;
+        int seen, stamp, mask;
+        bool valid;
+        Portrait.PlaneBuffer planes;
+        Vector3 eye, forward;
+        float focal, height;
+        internal void Observe(Camera lens,int frame) {
+            observed=lens;seen=frame;cached=null;
+        }
+        internal void Clear() { observed=cached=null;valid=false; }
+        bool Capture(Camera lens,int frame) {
+            cached=lens;stamp=frame;valid=false;
+            if (lens.cameraType!=CameraType.Game || lens.orthographic ||
+                (!lens.isActiveAndEnabled && (observed!=lens || unchecked((uint)(frame-seen))>1)) ||
+                !lens.gameObject.activeInHierarchy) return false;
+            var input=new PortraitInput(lens,0,0,false,false,true);
+            if (!input.valid || input.mask==0) return false;
+            mask=input.mask; height=input.viewport.height;
+            focal=Mathf.Abs(lens.projectionMatrix.m11);
+            if (!(focal>1.733f && focal<1000 && height>0)) return false;
+            var tr=lens.transform;
+            eye=tr.position;forward=tr.forward;
+            (planes??=new Portrait.PlaneBuffer()).Calculate(lens);
+            return valid=true;
+        }
+        internal float Merge(float main,Camera lens,SkinnedMeshRenderer skin,Vector3 point,int frame) {
+            if (!lens || !skin || main<10 || !(cached==lens && stamp==frame ? valid : Capture(lens,frame))) return main;
+            if ((mask&(1<<skin.gameObject.layer))==0 || !skin.enabled || skin.forceRenderingOff ||
+                !skin.gameObject.activeInHierarchy || skin.shadowCastingMode==UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly ||
+                !planes.Intersects(skin.bounds)) return main;
+            var delta=point-eye;
+            float depth=Vector3.Dot(delta,forward);
+            return depth>.01f ? Mathf.Min(main,CharacterDetail.FocusRange(delta.magnitude,depth,focal,height)) : main;
+        }
+    }
+    internal static readonly LensDemand Lens=new LensDemand();
+    // Sample the closest valid demand once, before the pose, never per-camera.
     internal void PrepareDetail(float dt) {
         float distance = 0;
 #if CB_IL2CPP
         if (DistanceLod && !rig.Preview && PlayerOwner?.Invoke(rig.Drivers[0]) is { } actor &&
-            actor && !actor.IsYourPlayer && rig.Anchor)
-            distance = CharacterDetail.Distance(EFT.CameraControl.CameraManager.Instance?.Camera, rig.Anchor.position);
+            actor && !actor.IsYourPlayer && rig.Anchor) {
+            var manager=EFT.CameraControl.CameraManager.Instance;
+            var point=rig.Anchor.position;
+            var main=manager?.Camera;
+            distance=CharacterDetail.Distance(main,point);
+            if (LensMotion && distance>=10) {
+                var optic=manager?.OpticCameraManager?.Camera;
+                if (optic && optic!=main) distance=Lens.Merge(distance,optic,rig.Skin,point,Time.frameCount);
+            }
+        }
 #endif
         AdvanceDetail(distance, dt);
     }
@@ -43,6 +93,12 @@ internal sealed class OverviewMotion : IDisposable {
     internal int TerrainMask;
 #if CB_IL2CPP
     internal WorkshopRuntime.RolePose Layer;
+    internal ExpressionMixer Expressions;
+    internal void PauseExpressions(OverviewOptics optics)
+    {
+        Expressions?.Reset();
+        optics?.PauseInput();
+    }
     int extensionAction;
     internal Func<SkinnedMeshRenderer, EFT.Player> PlayerOwner;
     float supportAt = -1, supportY;
@@ -120,7 +176,12 @@ internal sealed class OverviewMotion : IDisposable {
         animation.BlinkRate = 1;
         animation.AmbientRotation = AmbientRotation;
         animation.EyeMotionStrength = Far ? 0 : EyeMotion;
+#if CB_IL2CPP
+        if (Far) PauseExpressions(optics);
+        else optics?.Prepare(dt, animation, Expressions);
+#else
         if (!Far) optics?.Prepare(dt, animation);
+#endif
         if (performance != null) animation.BlinkGain = art.role.performance.Get("blink", 1);
         int action = 0;
         float elapsed = 0, yaw = 0;
@@ -138,7 +199,7 @@ internal sealed class OverviewMotion : IDisposable {
         if (action != 0 || extensionAction != 0)
             API.Foundation.Advance(rig.ExtensionActor, ref extensionAction, elapsed >= 0 ? action : 0, Mathf.Max(0, elapsed));
 #endif
-        Animate(dt, art.blink && (performance == null || animation.BlinkGain > .01f), art.ambient, action, elapsed, heading, yaw, follow, optics, gaze);
+        Animate(dt, !NativeBlink && art.blink && (performance == null || animation.BlinkGain > .01f), art.ambient, action, elapsed, heading, yaw, follow, optics, gaze);
     }
 
     internal void Animate(float dt, bool blink, bool ambient, int action, float elapsed, float? heading, float yaw,
@@ -151,6 +212,7 @@ internal sealed class OverviewMotion : IDisposable {
         animation.Animate(dt, blink && !Far, ambient && !Far, action, elapsed, heading, yaw);
         bool visible = rig.Preview || !Cull || rig.Skin.isVisible;
 #if CB_IL2CPP
+        optics?.ApplyExpressionPaint(animation.Face,Far?0:animation.FaceMix.manual);
         Plant(dt, visible && !Far);
         if (trace != null) {
             trace.Work.Action |= action != 0 || animation.ActionId != 0;
@@ -173,7 +235,9 @@ internal sealed class OverviewMotion : IDisposable {
             if (sleep || !sleeping && step <= 0) secondary.ReducedPose(sleep, visible && dt > 0);
 #if CB_IL2CPP
             else if (trace != null && (sleeping || step > 0)) {
+                long heap = Diagnostics.FrameTrace.MarkHeap();
                 secondary.Step(sleeping ? .15f : step, art.hair, art.cloth, art.ornaments, art.blink, art.ambient, trace.Motion);
+                trace.EndHeap(Diagnostics.HeapWindow.Motion, heap);
                 trace.AddMotion();
             }
 #endif
@@ -209,6 +273,14 @@ internal sealed class OverviewMotion : IDisposable {
 #if CB_IL2CPP
         if (trace != null) trace.Work.Gaze += Diagnostics.FrameTrace.Since(start);
 #endif
+    }
+
+    // A merchant clone can be destroyed by scene unload before the next
+    // LateUpdate. Never ask a dead skeleton to revert its local transforms.
+    internal void ReleaseDestroyedDisplay() {
+        secondary = null;
+        animation = null;
+        Dispose();
     }
 
     public void Dispose() {

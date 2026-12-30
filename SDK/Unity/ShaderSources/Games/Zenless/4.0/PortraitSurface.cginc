@@ -50,6 +50,9 @@
     // Facial coverage and fade remain premultiplied. Evaluate the scene once.
     UNITY_BRANCH if(Z40Receiver()){
      half4 outputFace=CBOutput(palette);
+     #ifdef CB_SCENE_LIGHT_31
+      UNITY_BRANCH if(dot(_CBHeadPlane.xyz,_CBHeadPlane.xyz)>.5)return CBScenePixel(outputFace,i.wp,n);
+     #endif
      if(_CBSceneState.x>0){
       float dim;
       float3 proxy=CBFaceReceiverNormal(_CBSceneAxis.xyz);

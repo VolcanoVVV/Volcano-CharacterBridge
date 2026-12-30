@@ -56,7 +56,7 @@ public sealed partial class Plugin {
   ConfigEntry<float> Knob(string key,float value,float max,string help,float min=0)=>General(sec,key,value,new ConfigDescription(help,new AcceptableValueRange<float>(min,max)));
   gearMode=General(sec,"渲染模式",GearPass.Semi,new ConfigDescription("仅作用于已替换角色的可见装备。原版关闭全部附加绘制。夜视、热成像、特殊材质始终保留原版。",
    new AcceptableValueList<string>(GearPass.Original,GearPass.Fill,GearPass.Semi,GearPass.Toon)));
-  gearStyle=General(sec,"游戏风格",styleLabels[0],new ConfigDescription("跟随二代角色的游戏标签。没有标签时使用通用风格。",new AcceptableValueList<string>(styleLabels)));
+  gearStyle=General(sec,"游戏风格",styleLabels[0],new ConfigDescription("跟随角色时优先使用角色包中的装备配方，再按游戏标签匹配，缺省使用通用风格。手选优先。",new AcceptableValueList<string>(styleLabels)));
   gearFP=General(sec,"第一人称武器",true,"仅处理本机角色当前持有的武器。关闭可保留第一人称原始观感。");
   gearTP=General(sec,"第三人称与预览",true,"主菜单、装备页、战局外部视角和其他已替换的角色。");
   gearWear=General(sec,"穿戴装备",true,"胸挂、护甲、头盔、背包等。眼镜和面罩的透明材质沿用原版。");

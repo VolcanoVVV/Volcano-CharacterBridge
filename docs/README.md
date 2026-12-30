@@ -1,6 +1,6 @@
 # CharacterBridge 5.0 开发手册
 
-[打开离线书](index.html) · [给 AI 的入口](AI.md) · [原始资料索引](reference/README.md) · [项目首页](../README.md)
+[耦合审计](architecture/耦合审计.md) · [打开离线书](index.html) · [给 AI 的入口](AI.md) · [原始资料索引](reference/README.md) · [项目首页](../README.md)
 
 适用 SPT 5.0.0 IL2CPP、Unity 6000.5.7f1、CharacterBridge 0.9.0 开发线。先确定正在维护的检出与实际使用的包。下表的两列分别讲清操作原理与执行要求。Markdown 是维护源，离线书由这些页面生成。
 

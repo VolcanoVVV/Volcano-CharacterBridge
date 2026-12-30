@@ -13,6 +13,18 @@ internal static class GearPassTests
 
     internal static void Run()
     {
+        var spec=PackageContract.Create("InkSample",new[]{"Portrait"});
+        spec.optionalFeatures=new[]{PackageContract.GearFeature};
+        var fallback=GearPass.Look.From(null,spec).Resolve("");
+        Check(fallback==new Vector4(.49f,.143f,1,.13f),"missing gear fallback");
+        spec.gearStyle=new[]{.57f,.28f,1.4f,.023f};
+        var recipe=GearPass.Look.From(null,spec);
+        spec.gearStyle[0]=float.NaN;
+        Check(recipe.Resolve("")==new Vector4(.57f,.28f,1.4f,.023f),"snapshot");
+        Check(recipe.Resolve("Neutral")==fallback,"manual gear override");
+        Check(recipe.Resolve("StarRail")==new Vector4(.49f,.065f,1.21f,.195f),"existing manual preset");
+        Check(GearPass.Look.From(null,spec).Resolve(null)==fallback,"reject nonfinite");
+        Check(new GearPass.Look{game="Endfield"}.Resolve(null)==new Vector4(.51f,.17f,.83f,.095f),"legacy tag");
         using var pass = new GearPass(AssetBundle.LoadFromFile(
             Path.GetFullPath("../Build/ClientResources/characterbridge-gear.bundle")));
         var camera = new GameObject("Gear").AddComponent<Camera>();

@@ -12,6 +12,8 @@ internal sealed class ClientSession : IDisposable
     private readonly Action<string> log;
     private readonly RoleDiscovery discovery;
     private readonly ConfigEntry<bool> preview;
+    readonly ConfigEntry<bool> observeTraders;
+    readonly TraderProbe traderProbe;
     private readonly PortraitConfiguration rendering;
     private OverviewRuntime overview;
     private WorkshopRuntime workshop;
@@ -24,6 +26,7 @@ internal sealed class ClientSession : IDisposable
             config.SaveOnConfigSet = false;
             rendering.Workshop = workshop = new WorkshopRuntime(config, log);
             workshop.Rendering = rendering;
+            workshop.Assignments=new ModelWorkshop(config,discovery,traderProbe,log);
         }
         finally { config.SaveOnConfigSet = save; }
     }
@@ -47,6 +50,7 @@ internal sealed class ClientSession : IDisposable
     {
         this.bundleCount = bundleCount;
         this.log = log;
+        traderProbe = new TraderProbe(log);
         this.end = end;
         this.discovery = discovery;
 
@@ -57,6 +61,8 @@ internal sealed class ClientSession : IDisposable
         {
             config.SaveOnConfigSet = false;
             enabled = config.Bind("General", "Enabled", true, "启用 CharacterBridge 客户端。");
+            observeTraders = config.Bind("诊断","商人访问采样",false,
+                "只读记录商人对话中的模型、骨架和可用渲染器数量。开启采样后每次进入最多记录 8 次。模型工坊启用商人替换时也会监听访问。");
             preview = config.Bind("诊断", "总览绑定", true,
                 "启用菜单相机中的单件、头像、混搭和完整套装预览，以及工坊角色发现。");
             rendering = new PortraitConfiguration(config);
@@ -79,6 +85,8 @@ internal sealed class ClientSession : IDisposable
             return;
         }
         workshop?.Tick(overview, true);
+        workshop?.Assignments?.Refresh();
+        traderProbe.Tick(observeTraders.Value,workshop?.Assignments?.HasTraders==true);
         if (!running)
         {
             running = true;
@@ -126,6 +134,7 @@ internal sealed class ClientSession : IDisposable
 
     internal void Suspend()
     {
+        traderProbe.Dispose();
         workshop?.Suspend();
         SuspendPreview();
     }

@@ -80,6 +80,14 @@ internal sealed partial class WorkshopRuntime
 
     internal HandValues Hands(string id) => tuning.TryGetValue(id, out var values) ? values.hands : null;
 
+    // AI shares the native held-item solver, without mounting player-only
+    // wearable proxies or registering this body as a workshop preview.
+    internal PreviewStage.IEquipment FitAI(Rig rig,Player actor)
+    {
+        RegisterTuning(rig.P.id,rig.P.art.role?.label??rig.P.id);
+        return new Equipment(this,rig,null,tuning[rig.P.id],actor){HandsOnly=true};
+    }
+
     internal PreviewStage.IEquipment Fit(Rig rig, Portrait effect, Material[] templates, Player actor = null)
     {
         var view = rig.Preview ? Previews.FindView(rig.Drivers[0]) : null;
@@ -88,7 +96,7 @@ internal sealed partial class WorkshopRuntime
         var result = new Equipment(this, rig, view, values, actor);
         result.effect = effect;
         rig.GearPortrait = effect;
-        try { result.look = GearPass.Look.From(templates); }
+        try { result.look = GearPass.Look.From(templates, rig.P.package); }
         catch (Exception e) { log("Workshop gear using default palette: " + e.Message); }
         fitted.Add(result);
         return result;
@@ -132,6 +140,7 @@ internal sealed partial class WorkshopRuntime
         long retryAt;
         int failureCount;
         float reportedScale = -1;
+        internal bool HandsOnly;
         bool gripFailed;
         long next;
         long poseSyncWarningAt;
@@ -170,7 +179,7 @@ internal sealed partial class WorkshopRuntime
         {
             bool valid = ValidOwner;
             if (rig.Preview) FollowAnimator(valid && rig.Showing);
-            if (!valid || !External || !rig.Showing)
+            if (!valid || !External || (!HandsOnly && !rig.Showing))
             {
                 walk = default;
                 rig.WalkWeight = 0;
@@ -232,7 +241,7 @@ internal sealed partial class WorkshopRuntime
                 rig.UpdatePose();
             }
             // Losing an optional clothing slot must not disable weapon scaling.
-            if (failed || observer != owner) return;
+            if (HandsOnly || failed || observer != owner) return;
             try
             {
                 var adjustment = new Vector3(owner.width.Value, owner.height.Value, owner.depth.Value);
@@ -437,7 +446,7 @@ internal sealed partial class WorkshopRuntime
         {
             if (!ValidOwner || !External) return;
             if (rig.Skin.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) return;
-            bool dancing = owner.Dancing(rig);
+            bool dancing = !HandsOnly && owner.Dancing(rig);
             if (!dancing && rig.Preview && held && !gripFailed)
             {
                 // MenuPlayerPoser can finish its drag/rotation after the
@@ -493,7 +502,7 @@ internal sealed partial class WorkshopRuntime
                 }
             }
             else reportedScale = -1;
-            if (failed || observer != owner) return;
+            if (HandsOnly || failed || observer != owner) return;
             ShowCarried(camera, dancing && owner.stage?.HideCarried == true);
             foreach (var binding in bindings.Values) if (!binding.Skinned) binding.Apply(camera);
             Shade(camera);

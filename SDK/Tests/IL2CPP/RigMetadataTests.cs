@@ -18,6 +18,28 @@ static class RigMetadataTests
 
     internal static void Run()
     {
+        Check(typeof(WearableMount).GetConstructor(Type.EmptyTypes) != null &&
+              typeof(WearableMount).GetConstructor(new[] { typeof(IntPtr) }) != null,
+              "WearableMount legacy and IL2CPP constructors");
+        var gear=PackageContract.Create("GearSample",["Portrait"]);
+        gear.optionalFeatures=[PackageContract.GearFeature,"ExtraFx"];
+        PackageContract LoadGear()=>PackageContract.Parse(System.Text.Json.JsonSerializer.Serialize(gear,
+            new System.Text.Json.JsonSerializerOptions {IncludeFields=true}),"GearSample");
+        Check(LoadGear().unavailable.Length==2,"optional recipe unavailable");
+        gear.gearStyle=[.57f,.08f,1,.25f];
+        Check(LoadGear().unavailable.SequenceEqual(new[]{"ExtraFx"}),"valid recipe");
+        foreach(int index in Enumerable.Range(0,4)){
+            float old=gear.gearStyle[index];
+            gear.gearStyle[index]=3;
+            Reject(()=>LoadGear());
+            gear.gearStyle[index]=old;
+        }
+        gear.gearStyle=[.4f,.08f,.7f];
+        Reject(()=>LoadGear());
+        gear.requiredFeatures=["Portrait",PackageContract.GearFeature];
+        gear.optionalFeatures=[];
+        gear.gearStyle=null;
+        Reject(()=>LoadGear());
         var tracks = new Dictionary<string, ClipData> { ["idle"] = new ClipData() };
         void Travel(float norm, float distance)
         {

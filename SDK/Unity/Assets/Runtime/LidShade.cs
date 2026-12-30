@@ -10,6 +10,16 @@ public enum EyeShadowMode { Automatic, Native, Shader, Hybrid }
 // supplies depth, animation, occlusion and per-vertex optical tags.
 public sealed class LidMap {
  internal readonly int[] regions;
+ // One UV window per side and material. Only iris vertices contribute, even
+ // when skin, sclera and reflections share the same atlas.
+ internal readonly Vector4[] irisUV;
+ static Vector4 Window(Box uv){
+  if(uv.count<3)return Vector4.zero;
+  var r=uv.Rect();
+  if(!(r.z>.0001f&&r.w>.0001f&&r.x-r.z>=-.002f&&r.y-r.w>=-.002f&&
+       r.x+r.z<=1.002f&&r.y+r.w<=1.002f))return Vector4.zero;
+  return r;
+ }
  internal readonly Vector4 left,right;
  internal readonly Matrix4x4 inverseBind;
  internal readonly int head;
@@ -49,6 +59,8 @@ public sealed class LidMap {
   var tags=new List<Vector4>();
 #endif
   int[] eligible=new int[slots.Length];
+  irisUV=new Vector4[2*slots.Length];
+  var uv=mesh.uv;
   var iris=new Box[2];var white=new Box[2];
   for(int j=0;j<slots.Length;j++){
    int plane=slots[j]==EyePart.White?1:slots[j]==EyePart.Iris?2:0;
@@ -61,15 +73,22 @@ public sealed class LidMap {
    }
    mesh.GetIndices(ids,j);
    int accepted=0;
+   Box uvA=default,uvB=default;
    for(int t=0,count=ids.Count;t<count;t++){
     int i=ids[t];
     int kind=plane==3?Tag(tags[i].w):plane;
     if(kind==0)continue;
     Iris|=kind==2;White|=kind==1;
     var v=position[i];int side=v.x<center?0:1;
-    if(kind==2)iris[side].Add(v);else white[side].Add(v);
+    if(kind==2){
+     iris[side].Add(v);
+     if(uv.Length==position.Length){
+      if(side==0)uvA.Add(uv[i]);else uvB.Add(uv[i]);
+     }
+    }else white[side].Add(v);
     accepted++;
    }
+   irisUV[2*j]=Window(uvA);irisUV[2*j+1]=Window(uvB);
    if(accepted>0){eligible[j]=plane;Mixed|=plane==3;}
   }
   var source=iris[0].count>=6&&iris[1].count>=6?iris:white;
@@ -167,6 +186,108 @@ public sealed class LidShade:IDisposable {
  public void Dispose(){EyeDriver.Free(pass);}
 }
 public sealed partial class Portrait {
+ // Per tracked skin, mounted only on first use. Never modify source materials.
+ sealed class ExpressionPaint {
+  readonly Material pass;
+  readonly Matrix4x4 toBind;
+  readonly Transform head;
+  readonly Vector4 eyes;
+  readonly LidMap lids;
+  readonly int[] slots;
+  readonly int[] iris;
+  readonly bool[] light;
+  static readonly int Bind=Shader.PropertyToID("_CBMoodBind"),Eyes=Shader.PropertyToID("_CBMoodEyes"),
+   Left=Shader.PropertyToID("_CBMoodLeft"),Right=Shader.PropertyToID("_CBMoodRight"),
+   Parameters=Shader.PropertyToID("_CBMoodParams"),Tint=Shader.PropertyToID("_CBMoodColor");
+  static readonly int UVLeft=Shader.PropertyToID("_CBMoodUVLeft"),UVRight=Shader.PropertyToID("_CBMoodUVRight"),
+   Source=Shader.PropertyToID("_CBMoodSource"),Dye=Shader.PropertyToID("_CBMoodDye"),
+   BaseTex=Shader.PropertyToID("_MainTex"),BaseTint=Shader.PropertyToID("_Color");
+  float shadow,empty,lastHue=-1;
+  Color color;
+  internal ExpressionPaint(Surface draw,EyeLayout layout){
+   if(!draw.head||!EyeDriver.Filter||draw.host)return;
+   int index=Array.IndexOf(draw.skin.bones,draw.head);
+   var poses=draw.mesh.bindposes;
+   if(index<0||index>=poses.Length)return;
+   head=draw.head;
+   toBind=poses[index].inverse;
+   lids=layout?.lids;
+   eyes=draw.socketBind;
+   if(lids!=null&&lids.Ready){
+    var pair=(lids.left+lids.right)*.5f;
+    eyes=new Vector4(pair.x,pair.y,0,(lids.right.x-lids.left.x)*.5f);
+   }
+   if(eyes.w<=.001f)return;
+   var faceSlots=new List<int>();
+   var irisSlots=new List<int>();
+   for(int i=0;i<draw.paint.Length;i++){
+    if(draw.regions[i].x>.5f){
+     var b=draw.SlotBounds(i);
+     if(b.max.y>=eyes.y-.68f*eyes.w&&b.min.y<=eyes.y+2.6f*eyes.w)faceSlots.Add(i);
+    }
+    if(lids!=null&&lids.Ready&&lids.Iris&&i<lids.regions.Length&&lids.regions[i]>=2)irisSlots.Add(i);
+   }
+   slots=faceSlots.ToArray();iris=irisSlots.ToArray();
+   if(iris.Length>0&&layout.Has(EyePart.Light)){
+    light=new bool[draw.paint.Length];
+    for(int i=0;i<light.Length;i++)light[i]=layout.slots[i]==EyePart.Light;
+   }
+   var m=new Material(EyeDriver.Filter){hideFlags=HideFlags.HideAndDontSave};
+   if(m.FindPass("ExpressionShade")!=2||m.FindPass("ExpressionIris")!=3){Free(m);return;}
+   m.SetInt("_CBLidDepth",(int)(lids?.Mixed==true?CompareFunction.LessEqual:CompareFunction.Equal));
+   pass=m;
+  }
+  public void Set(float shade,float irisWeight,float hue){
+   shadow=shade;empty=irisWeight;
+   if(empty>0&&lastHue!=hue){color=Color.HSVToRGB(Mathf.Repeat(.60f+hue,1),.58f,.55f);lastHue=hue;}
+  }
+  public bool Active(float distance)=> (shadow>0||empty>0)&&distance<28&&pass&&head;
+  public bool HideLight(int slot,float distance)=>light!=null&&empty>=.999f&&distance<=18&&light[slot];
+  public void Record(CommandBuffer cmd,Surface draw){
+   float fade=1-CharacterDetail.Fade(draw.distance,18,28);
+   cmd.SetGlobalMatrix(Bind,toBind*head.worldToLocalMatrix);
+   cmd.SetGlobalVector(Eyes,eyes);
+   var p=new Vector4(shadow*fade,empty*fade,0,draw.stableRest?2:1);
+   if(shadow>0){
+    cmd.SetGlobalVector(Parameters,p);
+    foreach(int i in slots)cmd.DrawRenderer(draw.skin,pass,i,2);
+   }
+   if(empty<=0||iris.Length==0)return;
+   cmd.SetGlobalVector(Left,lids.left);
+   cmd.SetGlobalVector(Right,lids.right);
+   var env=draw.scene.optic;
+   float gain=draw.preview?1:Mathf.Clamp(.26f+env.level+.45f*env.beam,.26f,1);
+   if(lastHue>0)cmd.SetGlobalVector(Tint,new Vector4(color.r*gain,color.g*gain,color.b*gain,0));
+   bool auto=lastHue<=0;
+   foreach(int i in iris){
+    if(auto){
+     var mat=draw.paint[i];
+     var tex=mat.HasProperty(BaseTex)?mat.GetTexture(BaseTex):null;
+     var a=lids.irisUV[2*i];var b=lids.irisUV[2*i+1];
+     if(tex&&(a.z>0||b.z>0)){
+      cmd.SetGlobalTexture(Source,tex);
+      cmd.SetGlobalVector(UVLeft,a);
+      cmd.SetGlobalVector(UVRight,b);
+      cmd.SetGlobalVector(Dye,mat.HasProperty(BaseTint)?mat.GetVector(BaseTint):Vector4.one);
+      cmd.SetGlobalVector(Tint,new Vector4(color.r*gain,color.g*gain,color.b*gain,gain));
+     }else cmd.SetGlobalVector(Tint,new Vector4(color.r*gain,color.g*gain,color.b*gain,0));
+    }
+    p.z=lids.regions[i];
+    cmd.SetGlobalVector(Parameters,p);
+    cmd.DrawRenderer(draw.skin,pass,i,3);
+   }
+   if(auto)cmd.SetGlobalTexture(Source,Texture2D.grayTexture);
+  }
+  public void Release(){Free(pass);}
+ }
+ public void SetExpressionPaint(SkinnedMeshRenderer skin,float shadow,float empty,float hue){
+  if(!skin||!tracked.TryGetValue(skin,out var draw)||draw.host)return;
+  if(draw.mood==null){
+   if(shadow<=0&&empty<=0)return;
+   draw.mood=new ExpressionPaint(draw,sceneProfile.optics);
+  }
+  draw.mood.Set(Mathf.Clamp01(shadow),Mathf.Clamp01(empty),Mathf.Clamp01(hue));
+ }
  public void BindLids(SkinnedMeshRenderer skin,LidShade value){
   if(skin&&tracked.TryGetValue(skin,out var draw))draw.lids=value;
  }

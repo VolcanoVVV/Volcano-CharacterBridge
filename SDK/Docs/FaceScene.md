@@ -1,5 +1,7 @@
 # 方向脸影与室内光照
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/FaceScene.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适配 CharacterBridge 0.8.68.31，沿用原有客户端和服务端接口。此开发套件为该版本的光照扩展版，未提升客户端版本。
 
 ## 专属优先开发版

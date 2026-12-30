@@ -1,5 +1,7 @@
 # CharacterBridge 0.8.68.20 · 绝区零脸影 4.0
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%9D%E5%8C%BA%E9%9B%B6Shader4.0.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 本机 GPL 源码分支。Unity 2022.3.43f1，Windows D3D11。保留 CharacterBridge 命名空间以兼容本机现有 LocalRole 扩展。原有非商业工程与 GitHub 工作区均独立保留。此处不包含角色、原始游戏文件或第三方模型许可。
 
 ## 给制作者
@@ -10,8 +12,7 @@
 4. 保存写入 Zenless40.json。覆盖前在工程上级 ZenlessBackups 留档。文件最小示例如下，替换角色编号。只有同时存在 3.0 材质配方和 4.0 脸影配方才进入新版。配方与角色编号不一致会拒绝构建。
 
    `{"version":4,"role":"Sample","strokes":[]}`
-
-5. 在 SDK 根用 PowerShell 7 执行 `./Kit.ps1 -Step Repack -Role Sample`，再单独执行 `./Kit.ps1 -Step Verify -Role Sample`。事先设置 CB_GAME 和 CB_UNITY。改了模型、绑定或 UV 要先重新 Build。确认 Toon 与 Portrait 同为 4.0，安装时配套使用 .20 客户端。回退可在遮罩窗口保留配方并退至 3.0，重打并回读。历史模型数据无需迁移。
+5. 从[起步页](../开始制作.html)执行 `Starter.Build`、ZIP 检查与 `Starter.Validate`。
 6. 建议先调侧面宽度和眼下亮区，再调羽化，最后才改曝光。翻转光源方向后若两边不对称，先查双眼、半眼距和绑定坐标。眼球错色先查眼白、虹膜、高光分类。脸和身体同时过暗先检查场景光、遮蔽和最低可见值。仅脸暗则查版本标签、主光与重复受光。
 
 ## 给开发者与 AI

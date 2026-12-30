@@ -9,6 +9,8 @@ internal static class CBLabels {
   foreach(var pair in @"artInk 分区描边
 invertFaceField 反相脸影灰度
 faceShadow2 二代脸部阴影
+overrideGear 使用装备配方
+gearStyle 装备色带与阴影
 nte3 异环 3.0
 faceContrast 脸影对比度
 faceSoftness 脸影柔和度

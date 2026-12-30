@@ -1,5 +1,7 @@
 # 终末地 Shader 4.1 · 刘海、眼部与发饰
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader4.1.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用 Unity 2022.3.43f1、第二代终末地材质及完整 4.0 制作流程。先看[4.0 资源及调光说明](终末地Shader4.0.md)。旧角色不自动升级。4.1 的目标是让有遮罩的前发保留颜色、发丝方向和厚度，同时透出部分眉眼。角色自身的发型、尖端轮廓和发束数量仍取决于原网格。
 
 ## 制作

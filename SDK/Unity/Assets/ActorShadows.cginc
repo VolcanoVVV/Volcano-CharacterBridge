@@ -29,6 +29,7 @@ float CBClosest(CBDepthVertex i):SV_Target{CBMmdClip(i.uv);return saturate(i.dep
 #else
 sampler2D _CBSelfMap;
 float4 _CBFaceFocus;
+#include "CBStyles/TerminatorV1.cginc"
 half CBFilterShadow(float3 world,float3 p,float3 normal,float face){
  // Continuous face normals avoid exposing the individual cheek triangles.
  float3 geom=cross(ddx(world),ddy(world));
@@ -37,7 +38,8 @@ half CBFilterShadow(float3 world,float3 p,float3 normal,float face){
  float cosTheta=abs(nl)*rsqrt(max(1e-24,dot(g,g)));
  // Compare each tap against the receiver plane to prevent slope acne.
  float2 slope=float2(dot(g,_CBSelfX),dot(g,_CBSelfY))*sign(nl)/max(abs(nl),1e-16);
- slope=clamp(slope,-2,2);
+ float limit=_CBSmoothCaster>.5?lerp(4.,2.,saturate(2*face)):2.;
+ slope=clamp(slope,-limit,limit);
  float size=_CBSelfOptions.z;
  float2 pixel=p.xy*size-.5;
  float2 start=floor(pixel)-1;
@@ -51,6 +53,10 @@ half CBFilterShadow(float3 world,float3 p,float3 normal,float face){
  spread=lerp(spread,lerp(.0011,.0036,soft)*_CBSelfOrigin.w,focus);
  float radius=lerp(2.,1.+.32*soft,focus);
  float darkness=0,weights=0;
+ float nlSmooth=dot(normal,_CBSelfLight);
+ float gap=(.053+.57*saturate(-nlSmooth))*_CBSelfOrigin.w;
+ float ramp=rcp(max(1e-6,.056*_CBSelfOrigin.w));
+ float distant=0;
  #if defined(CB_EF30) && defined(CB_PAINT_CAPTURE)
  float nearWeight=0,nearShadow=0,blocker=0;
  #endif
@@ -70,6 +76,7 @@ half CBFilterShadow(float3 world,float3 p,float3 normal,float face){
    w=lerp(w*w*w,w,lerp(soft,.72+.28*soft,focus));
    float depth=tex2Dlod(_CBSelfMap,float4((tap+.5)/size,0,0)).r;
    float delta=p.z+dot(offset,slope)/size-depth;
+   if(a>0&&a<3&&b>0&&b<3)distant+=CBShadowDistant(offset,delta,gap,ramp);
    float weight=w.x*w.y;
    float shadowTap=smoothstep(bias,bias+spread,delta);
    darkness+=weight*shadowTap;
@@ -108,6 +115,7 @@ half CBFilterShadow(float3 world,float3 p,float3 normal,float face){
  #endif
  #endif
  coverage=lerp(coverage,smoothstep(.12,.88,coverage),focus*(1.-.38*soft));
+ coverage=CBResolveTerminator(coverage,distant,nlSmooth,face);
  return _CBSelfOptions.x*coverage*lerp(1,.28+.72*facing,face);
 }
 half CBShadow(float3 world,float tag,float3 normal,float face){

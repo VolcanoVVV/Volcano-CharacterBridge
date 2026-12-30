@@ -5,6 +5,9 @@ param(
     [string] $Editor = $env:CB_UNITY,
     [switch] $VerifyInputs,
     [switch] $ManagedCloth,
+    [switch] $MeasureLighting,
+    [switch] $CaptureLighting,
+    [switch] $ReplayCrowd,
     [switch] $WithRoles,
     [switch] $WithDance,
     [string] $SharedActions,
@@ -24,6 +27,9 @@ if ($SharedActions -or $SharedDigest) {
     Assert-CbUnity6Bundle $SharedActions
 }
 if (!$Workspaces.Count) { throw 'Supply at least one verified local role workspace.' }
+if ($ReplayCrowd -and (!$SharedActions -or !$WithDance -or !$WithRoles -or !$ManagedCloth)) {
+    throw '-ReplayCrowd needs -WithRoles -ManagedCloth -WithDance -SharedActions -SharedDigest.'
+}
 if ($CompareCloth) {
     if (!$ManagedCloth) { throw 'Use -ManagedCloth to compare with a component run.' }
     Assert-CbPlainPath "$CompareCloth/Run.log" -IgnorePins
@@ -38,6 +44,8 @@ $inputs = @{
     'Tests/LiveOverviewTests.cs'='Unity/Assets/LiveOverviewTests.cs'
     'Tests/PreviewStageTests.cs'='Unity/Assets/PreviewStageTests.cs'
     'Tests/RenderBudgetTests.cs'='Unity/Assets/RenderBudgetTests.cs'
+    'Tests/Render33/RenderProof.cs'='Unity/Assets/RenderProof.cs'
+    'Tests/LightingCaptureTests.cs'='Unity/Assets/LightingCaptureTests.cs'
     'Tests/MotionStudy.cs'='Unity/Assets/MotionStudy.cs'
     'Tests/OverviewMotionTests.cs'='Unity/Assets/OverviewMotionTests.cs'
     'Tests/NativeRig/BodyExercise.cs'='Unity/Assets/BodyExercise.cs'
@@ -58,6 +66,7 @@ $inputs = @{
     'Client/IL2CPP/PreviewStage.cs'='Unity/Assets/PreviewStage.cs'
     'Client/IL2CPP/RoleReadiness.cs'='Unity/Assets/RoleReadiness.cs'
     'Client/IL2CPP/PortraitPass.cs'='Unity/Assets/PortraitPass.cs'
+    'Client/IL2CPP/PreviewAnimator.cs'='Unity/Assets/PreviewAnimator.cs'
     'Client/IL2CPP/PreviewGrip.cs'='Unity/Assets/PreviewGrip.cs'
     'Tests/PreviewGripUnityShim.cs'='Unity/Assets/PreviewGripUnityShim.cs'
     'Client/IL2CPP/PreviewHostTint.cs'='Unity/Assets/PreviewHostTint.cs'
@@ -69,6 +78,20 @@ $inputs = @{
     'Tests/LensFixture.shader'='Unity/Assets/LensFixture.shader'
     'Client/LensPass.cs'='Unity/Assets/LensPass.cs'
     'Tests/GearVisibilityTests.cs'='Unity/Assets/GearVisibilityTests.cs'
+}
+if ($CaptureLighting) {
+    foreach ($name in 'LightReplay','SurfaceMatrix','ScopeTests','LightPlates') {
+        $inputs["Tests/Render33/$name.cs"] = "Unity/Assets/$name.cs"
+    }
+    $inputs['Tests/Render35/DayShelter.cs'] = 'Unity/Assets/DayShelter.cs'
+    $inputs['Tests/Render34/LightBench.cs'] = 'Unity/Assets/LightBench.cs'
+    $inputs['Tests/Render34/ReceiverStudy.cs'] = 'Unity/Assets/ReceiverStudy.cs'
+    $inputs['Tests/Render33/FaceSweepTests.cs'] = 'Unity/Assets/Editor/FaceSweepTests.cs'
+}
+if ($ReplayCrowd) {
+    foreach ($name in 'CrowdStudy','CrowdViews') {
+        $inputs["Tests/Render33/$name.cs"] = "Unity/Assets/$name.cs"
+    }
 }
 if ($WithDance) {
     foreach ($script in 'Tests/Dance27/OrbitWitness.cs','Tests/Dance27/OrbitTests.cs','Dance/ActionPreview.cs','Tests/PlaybackTests.cs') {
@@ -140,12 +163,15 @@ if ($SharedActions) {
 # These legacy Editor tests read CB_GAME. Keep their inputs local and prevent inherited trace writes.
 $game = $env:CB_GAME
 $trace = $env:CB_WRIST_TRACE
+$captureName = $env:CB_TEST32
 try {
     $env:CB_GAME = $stage
     $env:CB_WRIST_TRACE = $null
+    $env:CB_TEST32 = $null
     $run = @{ Editor=(Get-Item -LiteralPath $Editor).FullName; Workspace=$trial; TimeoutSeconds=$TimeoutSeconds }
     if ($WithDance) { Invoke-CbUnity6 @run -Step Orbit -Method 'OrbitTests.Run' -Expected 'ORBIT PASS' }
     Invoke-CbUnity6 @run -Step Scene -Method 'SceneReceiverTests.Run' -Expected 'SCENE FIXTURE PASS'
+    Invoke-CbUnity6 @run -Step Deferred -Method 'DeferredLightTests.Run' -Expected 'DEFERRED FIXTURE PASS'
     Invoke-CbUnity6 @run -Step Surface -Method 'PmxSurfaceTests.Run' -Expected 'PMX SURFACE PASS'
     # Only the legacy ink fixture expects a loose shared shader. Reuse the
     # just-built resource in the isolated stage, never the installed client.
@@ -156,6 +182,34 @@ try {
     [IO.File]::Copy($shared,"$plugins/characterbridge-render.bundle",$false)
     $ink = @('GENERAL INK PASS') + @(foreach ($id in $ids) { "CB EYES VERIFIED $id" })
     Invoke-CbUnity6 @run -Step Ink -Method 'GeneralInkTests.Run' -Expected $ink
+    if ($CaptureLighting) {
+        if ($ids -notcontains 'Daniya' -or $ids -notcontains 'Perlica') { throw 'Lighting portraits require both pilot workspaces.' }
+        Invoke-CbUnity6 @run -Step LightPortraits -Method 'RenderBudgetTests.LightPortraits' -Expected 'LIGHT PORTRAITS PASS'
+        Invoke-CbUnity6 @run -Step LightReplay -Method 'RenderBudgetTests.LightReplay' -Expected 'LIGHT REPLAY PASS'
+        Invoke-CbUnity6 @run -Step LightBench -Method 'RenderBudgetTests.LightBench' -Expected 'LIGHT BENCH PASS'
+        Invoke-CbUnity6 @run -Step ReceiverStudy -Method 'RenderBudgetTests.ReceiverStudy' -Expected 'RECEIVER STUDY PASS'
+        Invoke-CbUnity6 @run -Step DayShelter -Method 'RenderBudgetTests.DayShelter' -Expected 'DAY SHELTER PASS'
+        Invoke-CbUnity6 @run -Step LightPlates -Method 'RenderBudgetTests.LightPlates' -Expected 'LIGHT PLATES PASS'
+        Invoke-CbUnity6 @run -Step RollbackPlates -Method 'RenderBudgetTests.RollbackPlates' -Expected 'LIGHT PLATES PASS'
+        foreach ($file in Get-ChildItem -LiteralPath "$trial/Build/LightPlates" -Filter '*-Studio.png' -File) {
+            if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne
+                (Get-FileHash -LiteralPath "$trial/Build/RollbackPlates/$($file.Name)").Hash) {
+                throw "Studio light isolation failed for $($file.Name)"
+            }
+        }
+        Invoke-CbUnity6 @run -Step Surfaces -Method 'RenderBudgetTests.Surfaces' -Expected 'SURFACE PASS'
+        Invoke-CbUnity6 @run -Step Scopes -Method 'RenderBudgetTests.Scopes' -Expected 'SCOPE PASS'
+        Invoke-CbUnity6 @run -Step FaceSweep -Method 'FaceSweepTests.Run' -Expected 'FACE SWEEP PASS'
+    }
+    if ($ReplayCrowd) {
+        if ($ids -notcontains 'Daniya' -or $ids -notcontains 'Perlica') { throw 'Crowd replay requires both pilot workspaces.' }
+        Invoke-CbUnity6 @run -Step Crowd -Method 'CrowdStudy.Run' -Expected 'CROWD PASS'
+        Invoke-CbUnity6 @run -Step CrowdViews -Method 'CrowdStudy.Samples' -Expected 'CROWD VIEWS PASS'
+    }
+    if ($MeasureLighting) {
+        if ($ids -notcontains 'Daniya' -or $ids -notcontains 'Perlica') { throw 'Lighting timings require both pilot workspaces.' }
+        Invoke-CbUnity6 @run -Step LightCost -Method 'RenderBudgetTests.Lighting' -Expected 'LIGHT COST PASS'
+    }
     if ($ids -contains 'Daniya' -and $ids -contains 'Perlica') {
         Invoke-CbUnity6 @run -Step Budget -Method 'RenderBudgetTests.Run' -Expected @(
             'DUAL CAPTURE PASS 1920x1080','DUAL CAPTURE PASS 3840x2160','DUAL CAPTURE PASS 5420x2464',
@@ -286,10 +340,12 @@ try {
     Invoke-CbUnity6 @run -Step Faces -Method 'CBFaceSceneTests.Run' -Expected @(
         'FACE V1 PASS 30 60 120 Hz, mirror, isolated PMX 3/4'
         'LIGHTING3 PASS isolation curve 30/60/120'
-        'CHECK FaceScene matrix PASS 7'
+        'LIGHTING31 PASS incident shoulder head 30/60/120'
+        'CHECK FaceScene matrix PASS 8'
     )
 } finally {
     $env:CB_GAME = $game
     $env:CB_WRIST_TRACE = $trace
+    $env:CB_TEST32 = $captureName
 }
 $trial

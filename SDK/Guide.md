@@ -1,46 +1,18 @@
 # 从 PMX 到第一个双骨架角色
 
-> 这是起步流程的图文补充。当前版本使用 [角色制作实战](Docs/角色制作实战.md)，包括次级骨保留、私有配方、独立角色扩展与回读验收。
+[离线命令起步页](开始制作.html) · [完整制作手册](../docs/roles/README.md) · [选配与 AI 执行](../docs/roles/AI.md) · [SDK 说明](README.md)
 
-[基础框架与扩展指南](Docs/Foundation1.md) · Windows x64 · SPT 4.1.6 / EFT 40743
-
-目标是拿自己的 PMX 做出能在角色界面选择、购买并穿戴的角色。先得到四个原生分件、一个展示包、可回读的预览图和服务端注册记录。随后再处理头发动力学、脸部表情、衣物穿插和专属着色。
-
-> 本教程以 Nova01 为演示 ID。发布前换成自己的英文 ID 和唯一命名空间。每个新角色从干净的工程副本开始。原始模型、动作、贴图和游戏依赖由制作者自行准备，示范模型没有随包分发。
+适用 SPT 5.0.0 正式版、Unity 6000.5.7f1 和 Windows x64。这里保留模型制作经验。实际构建、交付和兼容性按当前脚本与实测结果判断。[4.1.6 原始教程](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Guide.md) 与当时的工具一起维护。
 
 ## 01　准备环境
 
-|准备项|本次验证环境|检查方法|
-|---|---|---|
-|系统与命令行|Windows 64 位、PowerShell 7、.NET 10 SDK|在 pwsh 运行 dotnet --list-sdks，应有 10.x|
-|模型处理|Blender 5.3，随附 Python、NumPy、mathutils|使用 blender.exe。直接读 PMX，无需在 Blender 安装 MMD 插件|
-|打包|Unity 2022.3.43f1，Windows Standalone，D3D11|安装并激活对应编辑器。脚本运行时关闭占用此项目的编辑器窗口|
-|游戏引用|SPT 4.1.6、EFT 40743、BepInEx、SPT 客户端插件|游戏目录下应同时有 BepInEx、EscapeFromTarkov_Data 和 SPT_Runtime|
-|服务端依赖|CharacterBridge.Server 2.0.0|确认 SPT_Runtime/user/mods/CharacterBridge.Server/CharacterBridge.Server.dll 存在|
-|可选联机|与目标客户端版本一致的 Fika.Core.dll|不传 -FikaDll 时跳过联机扩展|
+从完整源码仓库根目录打开 PowerShell 7。安装 Python 3、Blender 5.3、.NET 10 SDK 和带 Windows 构建支持的 Unity。准备有权使用的 PMX 与贴图副本。原生工程、材质表、作者说明与权重保留原样。FBX 或自制模型先按[角色制作手册](../docs/roles/README.md)检查导出、回导及同姿势对照。
 
-把完整源码包解压到短路径，例如 D:\ModKit。进入含 Kit.ps1 的文件夹。每次新开 PowerShell 会话先运行下列命令，把路径换成自己的。首次导入 Unity 会建立 Library 缓存，可能需要数分钟。脚本不向正式游戏目录写入。
-
-~~~powershell
-Set-Location 'D:\ModKit'
-$env:CB_GAME = 'D:\Games\SPT416'
-$env:CB_UNITY = 'D:\Unity\2022.3.43f1\Editor\Unity.exe'
-$env:CB_BLENDER = 'D:\Blender 5.3\blender.exe'
-$pmx = 'D:\Models\Nova\Nova.pmx'
-$id = 'Nova01'
-dotnet --list-sdks
-Test-Path "$env:CB_GAME\SPT_Runtime\user\mods\CharacterBridge.Server\CharacterBridge.Server.dll"
-~~~
-
-- [ ] 确认源模型和贴图可用于计划的用途。保留作者说明和署名。不要把整份工作目录交给其他人。
-- [ ] 确认模型为直立的双足人形，左右肢体分开，手指有独立骨，贴图可在 PMX 所在目录或其子目录找到。
-- [ ] 将原始输入放在工程之外。需要改动休止姿势、权重、材质时，先复制源文件和贴图目录。
+先用[制作卡](../docs/roles/制作卡.md)确定目标身高、模型版本、表情、眼神、动态附件、雨水和交付边界。每个变体独立制作。起步页会通过 `new_author_copy.py` 验证并复制 SDK，用 `$sdk` 指代副本。不要在公共 SDK 中写入角色的 Mapping、私有 Shader 或模型文件。
 
 ## 02　扫描与映射
 
-~~~powershell
-.\Kit.ps1 -Step Scan -Role $id -Pmx $pmx
-~~~
+在[起步页](开始制作.html)运行创建和扫描命令。此处的“根目录”均指 `$sdk`。
 
 扫描生成两个文件。Inspection.json 是模型的骨序号、父级、材质、纹理路径和顶点表情清单。Mapping.json 是允许编辑的转换配置。再次 Scan 会保留现有 Mapping.json，避免覆盖手工修改。换了模型、角色 ID 或骨序后请使用新副本。
 
@@ -87,37 +59,10 @@ morphs 把标准目标名映射到 PMX 顶点表情。默认尝试まばたき�
 
 ## 03　构建并检查结果
 
-~~~powershell
-.\Kit.ps1 -Step Build -Role $id -Pmx $pmx
-~~~
-
-程序依次执行 Blender 后台转换、客户端编译、服务端编译、四件宿主构建、角色展示包构建、回读和渲染对比。成功标记是 KIT VALIDATION PASS 加角色 ID。制作过程中可以在 Logs/convert.log、convert.err、Starter.Build.log 查阅进度。构建失败时不要安装残留的上一次 ZIP。
-
-|生成路径|用途|
-|---|---|
-|Input/Nova01/source.json 和 source.bin|展示骨架、材质描述、顶点、权重、三角形和表情数据|
-|Profiles/Nova01.json|宿主与展示骨对应表、IK 链、手掌、脚底和渲染参数|
-|head.meshdata、top.meshdata、bottom.meshdata、hands.meshdata|已转换到游戏绑定姿势的四份宿主网格|
-|Unity/Assets/Sources/Nova01|复制后的贴图和 View.png 色表|
-|Unity/Assets/Recipes/Nova01/Recipe.asset|可编辑的材质、动画、动力学、天气、绑定配方|
-|ServerTemplates/Nova01|生成的角色数据和四分件模板|
-|Build/Toon.png、Build/Portrait.png|同一相机、同一姿势的基础层和覆盖层|
-|Build/Nova01-Server.zip|角色数据、注册清单、四个宿主包和展示包|
-|独立发布的客户端核心|框架维护者单独提供，勿随角色打包|
-|Build/SHA256.txt|以上两个 ZIP 的散列值|
-
-### 修改后如何重建
-
-~~~powershell
-# 仅改 Unity 配方、私有 Shader 或生成后的服务端代码
-.\Kit.ps1 -Step Repack -Role $id
-# 只回读上次构建并再次拍摄
-.\Kit.ps1 -Step Verify -Role $id
-# 单独编译客户端，可传本机 Fika 引用
-.\Kit.ps1 -Step Client -FikaDll 'D:\Mods\Fika.Core.dll'
-~~~
-
-改过 PMX、贴图源、Mapping.json 或 Author 下的转换器应重跑 Build。Build 会重新生成模板数据、源材质和 Profile。注册逻辑位于 SharedServer，数据模板位于 ServerTemplate/Data。Repack 从现存中间结果构建并重新编译，不读取 PMX。Client 同时编译客户端与独立服务端 DLL，首次安装仍要完成一次 Build。可选联机扩展单独输出在 Build/CharacterBridge.Fika.dll，不自动放进通用客户端 ZIP。
+1. 对照 `Inspection.json` 复核索引与名称，保存映射并重扫。使用 Blender 后台执行 `Author/prepare.py` 的 `--build`。先检查 `KIT PREP PASS`、骨架身高、输入槽和手部数据。
+2. 使用私有模板时先运行 `check_private.py`，只对全新的未手改副本按[制作步骤](../docs/roles/README.md)补齐缺失的依赖。遇到作者改动应先核对差异。
+3. 在该 Unity 工程关闭的情况下执行 `Starter.Build`、`TestRoleZip.ps1` 和 `Starter.Validate`。第一项烘焙与初检，第二项检查交付 ZIP，第三项重启 Unity 回读暂存资源。逐一核对角色 ID 和日志，保留未通过的现场。
+4. 模型拓扑、贴图、映射发生变化时重新检查源和转换结果。只改 Unity 配方时保存并关闭，重新构建和回读。基础制作路径不包含独立动作或专属扩展。
 
 ## 04　怎样把一个模型做成双骨架
 
@@ -170,7 +115,7 @@ StarterHost.cs 使用标定表生成反向绑定矩阵，在 Skin 写入 _bonePa
 
 ### 第一次做角色
 
-关闭脚本占用的 Unity 实例后，用 Hub 打开工程的 Unity 子目录。选择 Assets/Recipes/Nova01/Recipe.asset，先看「材质」页。用 Input/Nova01/source.json 中的 materials 顺序对照材质槽。试调一个面部槽，再单独检查头发、皮肤、服装和金属。保存工程并关闭编辑器后运行 Repack。也可在已完成一次 Build 的工程里使用 CharacterBridge → 构建并回读验证，菜单只重建 Unity 相关产物，最终打包仍以 Kit.ps1 为准。
+关闭脚本占用的 Unity 实例后，用 Hub 打开制作副本的 Unity 子目录。选择 Assets/Recipes/Nova01/Recipe.asset，先看「材质」页。用 Input/Nova01/source.json 中的 materials 顺序对照材质槽。试调一个面部槽，再单独检查头发、皮肤、服装和金属。保存并退出编辑器，执行起步页第 4、5 步。只在编辑器查看预览无法验证交付包。
 
 |层次|可修改的内容|定位文件|
 |---|---|---|
@@ -182,21 +127,19 @@ StarterHost.cs 使用标定表生成反向绑定矩阵，在 Skin 写入 _bonePa
 
 颜色贴图按 sRGB 导入。法线数据、遮罩、查找表使用线性采样。View.png 是 1089 × 33 的调色查找表，使用无压缩、无 mipmap、Clamp。不要用面部贴图覆盖它。配方里的各材质层参数可以参考 Docs/Notes 下的专题笔记。起步版没有自动把 MMD 的 toon、球面贴图或所有透明效果还原到 Unity。
 
-### 为什么需要两次绘制
+### 两层绘制与深度
 
-Toon 先在普通场景中写深度。Portrait 在 AfterForwardAlpha 期间用相机场景深度筛出可见的角色表面，执行角色自己的着色、自阴影与材质响应。常规相机在 AfterImageEffects 合成。使用外部缩放输出时由客户端的独立解析路径完成合成。墙、服装等更靠前的遮挡物仍然可见。
-
-保持 VisiblePortrait 为第 0 个 Pass，CompositePortrait 为第 1 个 Pass，同时保留 _Fabric 和深度相关 Pass。不要直接把可见性比较改成 Always。角色穿墙或者覆盖装备时，先核对深度和绘制顺序。若第三方菜单预览发黑，到 BepInEx/LogOutput.log 搜索 Portrait active。延迟渲染配对单采样场景深度，目标纹理是多采样也应看到 captureAA=1。
+Toon 处理场景中的基础表面。Portrait 结合相机、可见性、角色材质与深度进行额外绘制。菜单、第一人称、战局和舞蹈相机分别验收。合成方式依赖实际 Shader 标记和目标缓冲，具体判断见[相机与运行时](../docs/runtime/README.md)。不要用关闭深度测试或抬亮全局曝光掩盖遮挡问题。
 
 ### 只覆盖新角色
 
-1. 把 Mapping.json 的 privateShaders 设为 true，运行 Build。工具在 Unity/Assets/Recipes/Nova01/Private 下初始化两个 Shader 和 cginc 副本，并创建 RoleSettings.json。
+1. 把 Mapping.json 的 privateShaders 设为 true，完成模型转换。工具在 Unity/Assets/Recipes/Nova01/Private 下初始化两个 Shader 和 cginc 副本，并创建 RoleSettings.json。
 2. 先保持 Shader 名称 CharacterBridge/Role/Nova01/Toon 和 CharacterBridge/Role/Nova01/Portrait。修改私有目录内的材质算法。已有私有文件不会被自动覆盖。保持两个 Shader 的表面几何、裁切、UV 和同名属性类型一致。
-3. 运行 Repack。BuildBridge 把私有资源按 assets/toon.shader 和 assets/portrait.shader 的寻址名写进角色包。私有展示包应没有外部 Shader 依赖。共享模式则只依赖 characterbridge-render.bundle。
+3. 重新运行 `Starter.Build` 和独立回读。BuildBridge 把私有资源按 assets/toon.shader 和 assets/portrait.shader 的寻址名写进角色包。私有展示包应没有外部 Shader 依赖。共享模式则只依赖 characterbridge-render.bundle。
 4. 检查 KIT renderer 日志。共享模式应为 CharacterBridge/Portrait，私有模式应为 CharacterBridge/Role/Nova01/Portrait。比较两张预览图，查看眼部、轮廓、额前发影与遮挡。改回 false 后重新 Build 即可回到共享路径。若此前定义了私有 outline，先去掉该项。
 5. 改动仅涉及角色私有 Shader 或配方时，重新部署该角色服务端包。修改了公共 Shader、运行时逻辑或新增了客户端控件类型时，需要同步对应客户端文件。
 
-### 做一个可调的 F12 参数
+### 做一个可调的角色参数
 
 使用 Examples/RoleSettings.json 作为模板，复制到 Assets/Recipes/Nova01/RoleSettings.json。下例演示一个已测试的材质浮点参数。把 label 改成不会与其他角色冲突的值。slot 使用剔除 skip 之后的展示槽序号，从 0 开始。若第一槽不是脸部，替换 slot 和参数名。
 
@@ -225,33 +168,9 @@ RoleControl 同时检查 Toon 和 Portrait 上的属性。浮点值使用 float�
 
 ## 06　服务端注册和游戏内安装
 
-ServerTemplate 是生成器的源模板。Build 会将模板中的示例 ID、GUID、名称、目录和数据库键替换为当前角色，生成 ServerTemplates/Nova01/Volcano-Nova01。长期修改写回模板，单次调试可改生成目录后 Repack。
+按[起步页](开始制作.html)创建带 `SHA256SUMS.txt` 的测试目录，运行 `Tools/TestRegistration5.ps1`。这一步验证数据注册与基础协议，无法证明角色已穿戴、语音可播放或客户端插件已加载。见[注册与语音](Docs/Independent.md)。
 
-CharacterBridge.Server 直接向 SPT 注册角色，安装目录为 SPT_Runtime/user/mods/CharacterBridge.Server/Roles/Nova01。随包声音请参考 Docs/Independent.md。头部数据库在 db/CustomHeads，下装、上装、双臂和套装在 db/CustomClothing。前缀来自 namespace 加小写 ID 的 SHA-256 前 23 位。不要随意改已发布的 ID。测试服内多个作者若用相同 ID，资源路径也会冲突。
-
-|末位|含义|
-|---|---|
-|0|头部外观|
-|1、2、3、4|上装套装、outfit、上装、第一人称双臂|
-|5、6、7|下装套装、outfit、下装|
-
-模板清单只列出 volcano_nova01/head.bundle、top.bundle、bottom.bundle 和 hands.bundle。PackExporter 在 ServerStage 中加入 characterbridge/nova01.bundle。不要把五项成品清单复制回只有四项的模板。动作库按需独立发布。
-
-~~~powershell
-# 可选。只在自己信任的本地构建产物上运行
-.\TestRegistration.ps1 -Role $id -Port 27943
-~~~
-
-脚本复制运行文件、SPT_Data 和独立服务端 到独立 LocalTest 子目录，使用本机回环地址并只启动测试副本，不导入正式存档。确认端口空闲、磁盘空间足够。日志出现 Customizations 6/6, Ragman offers 2/2. 表示六个自定义外观和两个商店报价已注册。完成或超时后脚本停止自己创建的进程。测试目录可能含服务端文件和测试证书，请勿打包。
-
-### 部署、验收和卸载
-
-- [ ] 关闭客户端和服务端，备份当前存档、同名角色模组、BepInEx/plugins/CharacterBridge。不要将开发工程复制到游戏目录。
-- [ ] 将 Build/Nova01-Server.zip 解压合并到服务端游戏根目录。检查 SPT_Runtime/user/mods/CharacterBridge.Server/Roles/Nova01 下包含 CharacterBridge.Server.json、db、bundles 和 bundles.json。
-- [ ] 将 独立发布的客户端核心 解压合并到客户端游戏根目录。确保 CharacterBridge.dll 和 CharacterBridge.API.dll 各只加载一份，共享服务端单独安装。已有其他更新版本时先核对兼容性。联机时只在使用 Fika 的客户端按需加装相符扩展。
-- [ ] 先启动服务器检查注册，再进入游戏选择对应头部，在 Ragman 购买相应上装和下装并穿戴。模板默认两个阵营可选，每件 1 卢布。先确认三件名称相符，再到角色界面看完整模型。
-- [ ] 查看 BepInEx/LogOutput.log 的 Renderer、Bound、Portrait active。分别测试预览、第三人称、第一人称、重新登录和切换其他服装。
-- [ ] 卸载前换回原版头部、上装、下装，退出并备份。移出对应角色目录。其他角色仍在用共享客户端时保留公共文件。
+只安装来自可信来源的成品。先退出两端，备份档案、配置和将替换的版本。框架包包含共享服务端和客户端，两类角色文件的位置见[扩展目录](../RolePacks/README.md)。检查旧版重复 DLL、角色 ID 和文件摘要，启动后核对日志与外观。在测试档案检查穿戴、视角和卸载恢复。
 
 ## 07　从起步角色往正式版发展
 
@@ -272,30 +191,21 @@ CharacterBridge.Server 直接向 SPT 注册角色，安装目录为 SPT_Runtime/
 ~~~json
 {"profile":"Nova01","items":[{"id":150,"name":"休息","clip":"Nova01_Idle","icon":"idle","characterIdle":true}]}
 ~~~
-
-已有自己的 .motion 和 Emotes.json 时，推荐用下面的打包脚本。它会同时生成 SPT 需要的元数据 DLL 和清单。单独一个 bundles 文件夹不构成完整的服务端模组。该扩展命令依赖你的动作数据，不在本次自动验收范围内。
-
-~~~powershell
-.\Tools\New-ActionPack.ps1 -Pack nova-idle -Editor $env:CB_UNITY -GameDir $env:CB_GAME
-~~~
-
-阅读脚本时，关注它如何设置 CB_BOOK 为 nova-idle，调用 Unity 的 ActionBookBuilder.Run。回读通过会打印 CB BOOK PASS，成品见 Build/Books/nova-idle/cb-actions-nova-idle.bundle。把它放入独立模组的 bundles/characterbridge/actions，并在该模组 bundles.json 的 manifest 中登记 key 为 characterbridge/actions/cb-actions-nova-idle.bundle、dependencyKeys 为空数组的记录。等待机出现在指定角色的动作仓库后，再验证换角色时自动隐藏。
-
-普通轮盘在本机按账号共享，私有待机按角色与 clip 保存。角色私有待机可覆盖共享格，清除后露出原共享动作。不要随开发包发送他人的轮盘数据。附带的动画导入代码用于阅读扩展流程，不包含动作源、配乐或完整的历史 Blender 工作文件。
+动作包独立制作。使用有权分发的动作数据和配方，参考 [Dance 说明](Docs/Dance.md) 与 [New-ActionPack.ps1](Tools/New-ActionPack.ps1)。轮盘配置、原音频与原工程不随角色数据包分发。
 
 ## 08　常见问题与交付清单
 
 |现象|优先检查|修复后验证|
 |---|---|---|
-|Scan 出现 unmapped|对照 Inspection 的名称、父级与骨序号。仅 spine_03 允许插值|核对左右、指节，重跑 Build|
+|Scan 出现 unmapped|对照 Inspection 的名称、父级与骨序号。仅 spine_03 允许插值|核对左右、指节，重扫并重建|
 |空分件或 hands 为空|材质是否全部指定到同一分件，袖子和手套是否在 top，蒙皮权重是否过低|四条 KIT PART 均有三角形|
 |头发出现黑片，饰品悬空|检查重复高光片、阴影卡、贴图 Alpha 和回退到骨盆的饰品骨|逐槽检查，修权重或剔除确认无用的面。只改分件名称无法修复形变|
 |Recipe material slots|保留材质数量或顺序与旧配方不一致|保留旧工程，在新副本重建并逐项迁移配方|
-|只有宿主，完整模型不出现|检查头、上装、下装的 Mesh.name 和共用骨盆，以及服务端第五个清单项|出现 Bound 记录，换装时能恢复|
+|只有宿主，完整模型不出现|检查头、上装、下装的 Mesh.name 和共用骨盆，以及实际展示包键和依赖|出现 Bound 记录，换装时能恢复|
 |粉色或渲染包缺失|公共包是否加载，私有 Shader 名称、寻址路径、RoleSettings 和槽号是否匹配|检查 KIT renderer 与 Shader 编译信息|
 |有颜色但脸暗、覆盖消失|比较 Toon 与 Portrait，检查 ZTest、遮罩、场景深度和采样数|用菜单预览、第一人称、战局相机分别复测|
-|旧模型仍出现|检查部署目录、重复 DLL、清单键、服务器分发记录和缓存 CRC|完全重启两端，核对 SHA256.txt 对应 ZIP|
-|商店只有头或没有套装|检查 CharacterBridge.Server 版本、注册前缀、db 名称、套装 ID 和报价|隔离服应报 6/6、2/2|
+|旧模型仍出现|检查部署目录、重复 DLL、清单键、服务器分发记录和缓存 CRC|完全重启两端，核对 SHA256SUMS.txt 对应 ZIP|
+|商店只有头或没有套装|检查 CharacterBridge.Server 版本、注册前缀、db 名称、套装 ID 和报价|按登记角色核对注册数和报价|
 |起步角色抬手过长、袖口裂开|核对 KIT SOURCE LOCK 和 endpoint，检查原始肩、肘和腕点|检查侧面与弯肘，必要时调整源模型权重|
 
 ### 开源版验证

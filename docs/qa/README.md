@@ -89,6 +89,7 @@ $workspaces = @($env:CB_WORK_A, $env:CB_WORK_B)
 ### 单包和多包验收
 
 1. 先用 [TestRoleZip](../../SDK/Tools/TestRoleZip.ps1) 检查单角归档。`-DataOnly` 适合隔离数据检查。登记过扩展的完整交付还要用无该参数的验收并备好对应 Release 构建。核对预期 DLL 和许可，避免把可执行文件混入服务端角色目录。
+   对带本地扩展的角色另跑 `./SDK/Tests/Test-RoleExtensions.ps1 -Archive "$env:CB_ROLE_ZIPS/$id.zip" -Id $id`。先核对完整原包，再测缺文件、错路径、篡改和可选卡片过期。旧包与新编译的 DLL 摘要不同应先确认构建标记和实现变化，不能用数据注册成功替代完整验收。参阅[达妮娅实例](../architecture/耦合审计.md)。
 2. 准备只包含本轮 ID 对应 `<ID>.zip` 和 `SHA256SUMS.txt` 的归档目录。每行是大写 SHA-256、两个空格与文件名，路径与大小写保持一致。先与来源可信的交付摘要比对，不能事后重算一份就当来源有效。
 3. 运行[隔离注册](../../SDK/Tools/TestRegistration5.ps1)，它编译测试并在 SDK 的 Build 下建立夹具。记录 `registration.log`、`discovery.log`。检查注册数、外观、商人条目、阵营及重复行为。不要把夹具当真实存档。
 4. 多角色发布再验证所有宿主内部文件名和 CAB 互不冲突。匹配 `cards.txt` 的模型 CRC 和三张图摘要。旧包没有卡片时测回退。历史 20 角色批次为 **80** 个宿主、**60** 张卡片、含专属动作在内共 **101** 个 bundle。这是[该批规格](../../RolePacks/Migration5/README.md)，新批依实际依赖计算。

@@ -22,6 +22,8 @@ public static class CBFaceSceneTests {
    string key=CBGameShader.Key(v);
    if(key=="Endfield"||key==null)continue;
    string Code(string pass)=>CBStyleCompiler.ShaderSource(pass,"Hidden/Test/",false,v);
+   // Exercise the legacy opt-out even for new presets that ship with FaceShadow2 on.
+   v.faceShadow2=false;
    var plain=Code("Portrait");
    bool native=key=="Genshin"||key=="Honkai3"||key=="StarRail";
    string owner=native?"Game":key=="WutheringWaves"?"WaveOrShared":"Shared";
@@ -46,6 +48,7 @@ public static class CBFaceSceneTests {
     var sh=CBStyleCompiler.LoadDraft("Portrait",v);
     var m=new Material(sh);
     try{
+     Require(m.GetTag("CBScene31",false,"")=="1"&&!Code("Toon").Contains("CBScene31"),"3.1 scope "+key);
      CBFaceScene.Validate(true,m);
      CBFacePriority.Validate(m,v);
      m.SetOverrideTag("CBFaceProvider","invalid");

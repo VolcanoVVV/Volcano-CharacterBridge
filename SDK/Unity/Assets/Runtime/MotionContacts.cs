@@ -17,7 +17,7 @@ public sealed partial class MotionContacts {
  readonly float scale;
  readonly List<Shape> bodies=new List<Shape>();
  readonly List<Strip> strips=new List<Strip>();
- readonly List<Brace> braces=new List<Brace>();
+ readonly List<Brace> braces=new List<Brace>(),panelBraces=new List<Brace>();
  readonly List<Cluster> clusters=new List<Cluster>();
  bool continuous,reuse;
  struct Pin {
@@ -113,8 +113,9 @@ public sealed partial class MotionContacts {
   var x=strips[a].points[i];var y=strips[b].points[j];
   float distance=(x.pin.rest-y.pin.rest).magnitude;
   var mid=new Pin{rest=.5f*(x.pin.rest+y.pin.rest)};
-  braces.Add(new Brace{bridge=bridgeMask==0?null:Make(bridgeMask,mid,radius,true),a=strips[a],b=strips[b],x=x,y=y,min=Mathf.Min(distance,min*scale),
-   max=max<=0?float.PositiveInfinity:Mathf.Max(distance,max*scale),tier=tier});
+  // Preserve registration order within each phase. The tier and ends never change.
+  (strips[a].panel?panelBraces:braces).Add(new Brace{bridge=bridgeMask==0?null:Make(bridgeMask,mid,radius,true),a=strips[a],b=strips[b],x=x,y=y,min=Mathf.Min(distance,min*scale),
+   max=max<=0?float.PositiveInfinity:Mathf.Max(distance,max*scale),tier=Math.Max(tier,Math.Max(strips[a].tier,strips[b].tier))});
  }
  sealed class Cluster {
   public string label;
@@ -220,7 +221,8 @@ public sealed partial class MotionContacts {
   }
  }
  float damping;
- void Phase(bool panel,int passes,MotionProfile profile){
+ bool Phase(bool panel,int passes,MotionProfile profile){
+  bool written=false;
   foreach(var s in strips)if(s.panel==panel&&s.tier<=(int)Level){
    s.changed=false;
    for(int i=0;i<s.points.Length;i++){
@@ -244,8 +246,8 @@ public sealed partial class MotionContacts {
      if(M.Dot(change,change)>1e-12f){n.p=M.Add(n.p,change);s.changed=true;}
     }
    }
-   if(Level>=Quality.Medium)foreach(var b in braces)
-    if(b.tier<=(int)Level&&b.a.panel==panel&&b.a.tier<=(int)Level&&b.b.tier<=(int)Level)Resolve(b);
+   if(Level>=Quality.Medium)foreach(var b in panel?panelBraces:braces)
+    if(b.tier<=(int)Level)Resolve(b);
    foreach(var s in strips)if(s.changed&&s.panel==panel&&s.tier<=(int)Level)Lengths(s);
   }
   long start=profile==null?0:MotionProfile.Now();
@@ -257,7 +259,7 @@ public sealed partial class MotionContacts {
     v.memory=M.Sub(v.p,v.input);
     dirty|=M.Dot(v.memory,v.memory)>1e-12f;
     if(!dirty)continue;
-    if(panel)v.pin.bone.position=v.p;
+    if(panel){v.pin.bone.position=v.p;written=true;}
     else{
      var q=M.Compose(Quaternion.FromToRotation(v.segment,M.Sub(v.p,u.p)),s.rotation[i-1]);
      if(s.frameLimit>0)q=Quaternion.RotateTowards(M.Compose(a[0].pin.bone.parent.rotation,s.reference[i-1]),q,s.frameLimit);
@@ -267,6 +269,7 @@ public sealed partial class MotionContacts {
    }
   }
   if(profile!=null)profile.Write+=MotionProfile.Ms(MotionProfile.Now()-start);
+  return written;
  }
  internal void Solve(float dt,MotionProfile profile=null,bool reducePasses=false){
   damping=reuse?Mathf.Exp(-dt*38):0;
@@ -274,11 +277,11 @@ public sealed partial class MotionContacts {
   int passes=reducePasses&&Level==Quality.High?2:(int)Level;
   if(profile!=null)profile.Passes=passes;
   foreach(var s in bodies)s.Read();
-  if(Level>=Quality.Medium){
-   Phase(true,passes,profile);
-   foreach(var s in bodies)s.Read(true);
-  }
+  // Only panel writes may move a capsule between the first read and clusters.
+  // Never advance oldStart/oldAxis twice. Sweeps use the preceding solved frame.
+  if(Level>=Quality.Medium&&Phase(true,passes,profile))foreach(var s in bodies)s.Read(true);
   if(profile!=null)profile.Panels=profile.Lap();
+  bool moved=false;
   foreach(var c in clusters){
    c.original=c.root.localPosition;
    foreach(var n in c.points)n.input=n.p=n.pin.Read();
@@ -292,10 +295,10 @@ public sealed partial class MotionContacts {
     }
     total=Vector3.ClampMagnitude(M.Add(total,move),c.travel);
    }
-   if(M.Dot(total,total)>1e-12f){c.root.position+=total;c.moved=true;}
+   if(M.Dot(total,total)>1e-12f){c.root.position+=total;c.moved=true;moved=true;}
    foreach(var n in c.points){n.previous=M.Add(n.input,total);n.memory=total;}
   }
-  foreach(var s in bodies)if(s.attached)s.Read(true);
+  if(moved)foreach(var s in bodies)if(s.attached)s.Read(true);
   Phase(false,passes,profile);
   if(profile!=null){
    profile.Contacts=profile.Lap();

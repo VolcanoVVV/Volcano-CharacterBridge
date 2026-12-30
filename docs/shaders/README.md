@@ -17,7 +17,7 @@
 | 可变的输出 | `Assets/CBGenerated`、临时导出工程、安装 bundle。只改这些位置，下次生成可能丢失。保留对应的源配方、输入摘要和生成步骤 |
 | 相机与场景 | `SDK/Client/IL2CPP` 与 `SDK/Unity/Assets/Runtime` 提供真实场景、设备、深度、相机及恢复。游戏画风只消费约定数据，不负责操作相机或注册角色 |
 
-在本次核对的 7 画风基线中，稳定键有 `Genshin`、`Honkai3`、`StarRail`、`Zenless`、`WutheringWaves`、`Endfield`、`Neverness`。部分开发检出另有 `Gouache` 与 `AdditionalModule`。`Host1` 中保留的历史分派名不等于可选择画风。先读当前的 Presets、GameKey、隔离测试和 SDK 清单。**终末地 Shader 5.0、SPT 5.0、Unity 6000、SDK 0.9.0、Render API 2 是不同的版本轴。**
+在本次核对的 8 画风基线中，稳定键有 `Genshin`、`Honkai3`、`StarRail`、`Zenless`、`WutheringWaves`、`Endfield`、`Neverness`、`Gouache`。其中淡彩通过 `AdditionalModule` 注册。装备手动项与此目录的差异见[耦合审计](../architecture/耦合审计.md)。`Host1` 中保留的历史分派名不等于可选择画风。先读当前的 Presets、GameKey、隔离测试和 SDK 清单。**终末地 Shader 5.0、SPT 5.0、Unity 6000、SDK 0.9.0、Render API 2 是不同的版本轴。**
 
 ## 用一个独立例子学习接入
 
@@ -49,7 +49,7 @@ Select-String -LiteralPath "$sdk/paper.log" -Pattern '^ISOLATION|^CB2 MATRIX|^CB
 ### 2　登记稳定键
 
 1. 在仓库分支的作者工具增加单独的 Look，并在 `CBGameShader.GameKey` 为它定义稳定键。保留旧键和序列化值，先验证默认 Legacy、显式 Second 和从旧草稿回退。不同语言的显示名和控件顺序不能成为运行时识别条件。
-2. 建 `ShaderSources/Games/<Key>/CBStyles/Gen2/<Key>.cginc`。已有版本化路线照对应解析器组织。识别为 `AdditionalModule` 的新键由编辑器显式选择并检查文件与重名。在 7 画风基线，该入口尚不存在，示例在编辑器侧保留旧拒绝逻辑，仅放行确切的新键与文件。**不修改 Host1/lock.txt 或冻结分派表。**
+2. 建 `ShaderSources/Games/<Key>/CBStyles/Gen2/<Key>.cginc`。已有版本化路线照对应解析器组织。识别为 `AdditionalModule` 的新键由编辑器显式选择并检查文件与重名。在早期 7 画风检出，该入口尚不存在，示例在编辑器侧保留旧拒绝逻辑，仅放行确切的新键与文件。**不修改 Host1/lock.txt 或冻结分派表。**
 3. 构建绑定只包含本画风及获准的宿主与共享依赖。即使有编译期条件，Unity 导入器也可能追踪未激活的 include。使用明确的引号路径，避免宏拼路径、父目录跳转和跨游戏引用。检查生成的分派只有目标键。若两个游戏共用真正独立的算法，先说明输入输出、回退及第二个场景，再评审是否抽到 Shared。
 4. 同步 `CBIsolationTests` 的期望集合和 `CBGameShaderTests` 的矩阵计数。若启用描线、专属面部或气候新特性，补对应断言，不能删掉旧画风约束。新增 SDK 输入在正式维护阶段完成独立测试后纳入校验清单，复核干净检出。
 

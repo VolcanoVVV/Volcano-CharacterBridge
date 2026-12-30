@@ -16,3 +16,9 @@
 - 给仓库中新增的外部原文在本目录 `README.md` 按同一表格格式加一行，用精确相对路径。已入库原文用链接，本地未共享的稿件只用代码路径并标「本地稿」。草稿转为正式原文时更新链接与计数。`docs` 内新增手册同步登记首页、AI 入口和离线书。工具、生成的书与技能不另抄一份原文。
 - 对旧版、已验证实现、未来计划与缺口分别标明。许可与第三方原文留在现有交付路径，不在手册重写成新的许可。涉及 SDK 输入时先查清单与分发影响，不为了重排文档改动已经签收的副本。
 - 运行 `python -B -X utf8 docs/tools/check_docs.py` 与 `python -B -X utf8 docs/tools/build_book.py --check`。如页面过期，审查 Markdown 后用相同生成命令去掉 `--check` 重建。变更案例数字还要用对应历史 `Proof` 复核。断链时先判定是未提交依赖还是路径错误，不能给可选本地资料补一个伪造文件。
+
+## 制作页与离线书同步
+
+- `SDK/Guide.md` 是 SDK 骨架与材质教程的正文。更新后运行 `python -B -X utf8 docs/tools/build_sdk_guide.py`，加 `--check` 可核对生成的 `SDK/Guide.html`。保留原有八个锚点。
+- 改 `SDK/开始制作.html` 时同步 [5.0 角色制作](../roles/README.md)中对应的命令。已安装 Playwright 与 Chromium 的环境可运行 `node docs/tools/test_author.cjs`，指定浏览器可设置 `CB_BROWSER`。测试包含两个宽度、离线路径、编号校验和注册可选性。通过后再核对 SDK 清单。
+- 主手册仍由 `build_book.py` 生成。核对索引、原文、离线书与 SDK 指南后再发布。用 [AI 审计步骤](../architecture/AI.md)复核跨模块声明。

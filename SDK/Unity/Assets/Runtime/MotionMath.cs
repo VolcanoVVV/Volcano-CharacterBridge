@@ -2,6 +2,12 @@ using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
+#if UNITY_EDITOR
+// Role recipes compile their motion modules in the editor assembly. The
+// standalone client and role DLLs each compile their own internal copy.
+[assembly: InternalsVisibleTo("Assembly-CSharp-Editor")]
+#endif
+
 namespace CharacterBridge {
 // In the 5.0 interop assembly even Vector3 operators invoke the native player.
 // Keep these inner loops on value fields, including construction and comparisons.
@@ -24,6 +30,33 @@ internal static class MotionMath {
  }
  [MethodImpl(MethodImplOptions.AggressiveInlining)]
  internal static float Dot(Vector3 a, Vector3 b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+ // Unity 6000.5 divides once, before scaling the normal. Earlier Unity
+ // versions use a different evaluation order. Preserve it for old editors.
+ [MethodImpl(MethodImplOptions.AggressiveInlining)]
+ internal static Vector3 Plane(Vector3 v,Vector3 normal){
+#if UNITY_6000_5_OR_NEWER || CB_IL2CPP
+  float sq=Dot(normal,normal);
+  // Unity player on Windows flushes denormals. Avoid per-joint interop.
+  if(sq<1.17549435e-38f)return v;
+  float scale=Dot(v,normal)/sq;
+  v.x-=normal.x*scale;v.y-=normal.y*scale;v.z-=normal.z*scale;
+  return v;
+#else
+  return Vector3.ProjectOnPlane(v,normal);
+#endif
+ }
+ [MethodImpl(MethodImplOptions.AggressiveInlining)]
+ internal static Vector3 Normal(Vector3 v){
+  float length=(float)Math.Sqrt(v.x*v.x+v.y*v.y+v.z*v.z);
+  if(!(length>1e-5f))return default;
+  v.x/=length;v.y/=length;v.z/=length;
+  return v;
+ }
+ [MethodImpl(MethodImplOptions.AggressiveInlining)]
+ internal static float Smooth(float a,float b,float x){
+  float t=a==b?0:Unit((x-a)/(b-a));
+  return -2f*t*t*t+3f*t*t;
+ }
  [MethodImpl(MethodImplOptions.AggressiveInlining)]
  internal static Vector3 Point(in Matrix4x4 m,Vector3 p){
   Vector3 v=default;
@@ -48,6 +81,12 @@ internal static class MotionMath {
  }
  [MethodImpl(MethodImplOptions.AggressiveInlining)]
  internal static Vector3 Mix(Vector3 a,Vector3 b,float weight)=>Add(a,Mul(Sub(b,a),weight));
+ // Match LerpUnclamped with one expression per component. Existing Mix
+ // call sites rely on a separate rounding step in their authored math.
+ internal static Vector3 Lerp(Vector3 a,Vector3 b,float weight){
+  a.x+=(b.x-a.x)*weight;a.y+=(b.y-a.y)*weight;a.z+=(b.z-a.z)*weight;
+  return a;
+ }
 
  internal static Vector3 Scale(Vector3 a,Vector3 b){
   a.x*=b.x;a.y*=b.y;a.z*=b.z;

@@ -1,5 +1,7 @@
 # 终末地 Shader 4.3 制作说明
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader4.3.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用 Unity 2022.3.43f1、第二代终末地材质与 CharacterBridge 0.8.68.3。版本开关属于配方。距离曲线属于客户端，每台相机分别计算。两个测试角色使用相同的四个默认值。
 
 ## 从 4.2 升级

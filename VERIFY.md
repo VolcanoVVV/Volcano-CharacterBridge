@@ -1,5 +1,21 @@
 # 构建与验证
 
+## 战局白天与檐下漫射 3.5
+
+本轮面向普通可见光与统一受光。角色原包保持不变。运行 `SDK/Tools/TestUnity6Interactions.ps1` 时，给出两名角色的工作区、角色模块和对应的本地依赖，启用 `-VerifyInputs -WithRoles -WithDance -ManagedCloth -CaptureLighting`。交互、运动与表情验证后应检查对应运行目录中的 `DayShelter.log`、`LightBench.log` 和 `Build/DayShelter`。矩阵顺序以脚本为准。轻量回归与发布前完整验证分开记录。
+
+- 固定天空和后期，A 走 3.4 响应，B 只开日间漫射，C 只估计开口，D 同时启用。检查单墙、三面围棚、长棚的近墙与远墙、斜向巷口、密室、窄缝、日夜、缺样、红灯和手电挡板。用编辑器的点光和手电对照排除补光越界。
+- 两名角色分别以 30、60、120 Hz 穿过长棚，按相等的 1/30 秒间隔比较左颊中位数、稳态值和查询次数。验证同一角色再次绘制、瞄具和夜视切换、远近节流、丢失天空、瞬移、世界切换和冻结解除。用多角色与真机测试单独核对性能。
+- 实机按[现场采样说明](SDK/Docs/战局受光与自阴影.md)录制海关和第二张地图。同一人物位置只转相机，再固定机位跨线。带上原生装备、地面及墙体，保留 F6 天空来源、时效和开口观测。先退出记录，再做 F8 四轮帧耗对照。不得把编辑器 GPU 时间、CPU 受光准备和 EFT 整帧混为一个指标。
+
+## 战局受光与自阴影 3.4
+
+先按 [光照验证说明](SDK/Docs/战局受光与自阴影.md) 分开检查自阴影、暗场顶灯、彩色灯和夜空输入。共享受光使用客户端核心中的 Scene 资源。已有的私有投影随角色独立构建。核对 SDK 输入和角色资源后再比较截图，保留原始尺寸和背景。
+
+- Unity 6000.5.7f1 离线测试覆盖统一与分色材质球、窄条独立投影、两名角色各 49 组受光和遮挡、混合灯、缺测、关闭再开与旧读端。先按参数逐项回退，再测完整管线。比较美术细节时区分「仅关平滑自阴影」与「切回 3.3」。
+- 用 `TestRenderMatrix.ps1` 核对读端与材质契约，用 `TestUnity6Interactions.ps1` 配合 `-VerifyInputs -CaptureLighting` 复测同光同帧。明确声明材质区域后才启用局部着色。调色、关闭投影和真正的零光要分别记录。
+- 实机另测夜间室外到室内、白顶灯、绿灯、红灯、手电半遮挡、镜内外、商人和联机视图。固定第三人称相机，用「光照 3.3 与 3.4」做分组比较，记录 1% Low 和长帧。离线 GPU 计时仅覆盖测试夹具。
+
 ## P5.1 · Portrait 同帧回退
 
 运行下方生命周期测试与带本地扩展的 TestUnity6Interactions。托管用例模拟首个目标、追加者、未提交目标、被拒目标及绑定、清理、独立绘制失败。共享绘制失败必须先解除本相机整组命令，只重放绘制，每个成功角色只做一次装配和装备处理。回退持续到预览会话释放，不改用户配置，终止共享对照采样。资源损坏、绑定或独立绘制失败仍隔离到单角色。
@@ -399,7 +415,7 @@ Run.log 每名角色需有 `HAND BINDINGS PASS` 记录。手部检查覆盖空�
 
 ```powershell
 $env:CB_GAME = 'D:\SPT-5.0.0'
-$env:CB_UNITY = 'V:\Unity3D\6000.5.7f1\Editor\Unity.exe'
+# CB_UNITY 应指向 Unity 6000.5.7f1 的 Editor/Unity.exe
 ./Build.ps1
 $archives = 'D:\Roles\Verified'
 ./SDK/Tools/TestRegistration5.ps1 -Archives $archives
@@ -461,78 +477,9 @@ P1 不包含角色替换、Unity 6 资源、服务端、Dance、角色扩展和 
 
 本次记录出现了采样开始和运行暂停，未输出完整的 600 帧窗口。托管测试的零分配结果不能代替实机帧率或原生调用开销。未进入战局。
 
-## 4.1.6 历史验证说明
+## 历史版本
 
-公开版基于 Volcano-CharacterBridge 0.8.68.34，使用独立工作目录构建。`-WithRoles` 编译并检查已登记的扩展，客户端构建不生成扩展合集。每个角色 ZIP 由 `SDK/Tools/TestRoleZip.ps1` 校验对应的扩展与许可。首次编译请运行根目录的 Build.ps1。它会调用 Unity 生成资源，然后编译 C# 项目。对比验证以资源名称、可加载性和测试结果为准，重新构建的 Unity 二进制文件可能有不同的哈希值。
-
-## 资源回读
-
-[ClientResources.Build](SDK/Unity/Assets/Editor/ClientResources.cs) 使用 Windows 64 位目标。每个包都要能够独立加载。测试按客户端实际读取路径核对 Shader 和文本资产，并检查 Shader 支持状态和编译错误。
-
-| 文件名前缀为 characterbridge- | 用途 | 部署方式 |
-| --- | --- | --- |
-| edge、eyes、lens、scene、gear | 轮廓、眼部、镜头、场景受光、装备 | 嵌入 CharacterBridge.dll |
-| render | 通用渲染 | 放在主插件旁 |
-| library、preview | 动作库、预览卡片 | 仅随 Dance 提供，放在附属插件旁 |
-
-每次构建自动执行 [安装包检查](SDK/Tools/TestClientPackages.ps1)，对照选项验证独立 ZIP 的文件列表、程序集引用、播放器类型和许可清单。先构建完整组合再构建默认版本，核对第二次输出仅有 Core。默认回读 6 个资源包，选装舞蹈回读 8 个。
-
-## 在本机复核
-
-在仓库根目录设置 README 中的环境变量。关闭已打开的 SDK 工程，依次运行下列命令。
-
-```powershell
-./Build.ps1 -WithRoles -WithDance
-dotnet run --project SDK/Tests/Split -c Release
-./Build.ps1
-dotnet run --project SDK/Tests/Compatibility -c Release
-dotnet run --project SDK/Tests/OutfitTests.csproj -c Release
-foreach ($method in 'EyeSystemTests.Signals','InkDistanceRegression.Check','CBIsolationTests.Run','CBWave25Tests.CheckAll') {
-    $log = Join-Path $PWD "$method.log"
-    $arguments = "-batchmode -force-d3d11 -quit -projectPath `"$PWD/SDK/Unity`" -executeMethod $method -logFile `"$log`""
-    $p = Start-Process $env:CB_UNITY -ArgumentList $arguments -PassThru -Wait -WindowStyle Hidden
-    if ($p.ExitCode -ne 0) { throw "请检查 $log" }
-    Select-String -Path $log -Pattern 'EYE_MODES|EYE_SIGNALS|EF43 CONFIG PASS|ISOLATION MATRIX PASS|WAVE25 SDK PASS|EF43 SELF PASS'
-}
-& $env:CB_BLENDER -b --factory-startup --disable-autoexec --python-exit-code 2 --python ./SDK/Tests/PmxMaterials.py
-if ($LASTEXITCODE) { throw 'PMX material tests failed' }
-```
-
-- 眼部测试覆盖 10,201 组透明度组合，以及 30、60、120 帧率下的动态信号。
-- 距离描边测试覆盖旧配置、错误数值、近远端点、相机移动、变焦、正交投影以及预览退出后的设置恢复。
-- 鸣潮与终末地测试分别检查烘焙、预览、版本切换和缺图回退。首次运行需等待 Unity 编译着色器。
-- Shader 测试检查 7 种预设、49 组依赖变更和 21 组基础变体下的渲染通道和贴图处理。
-- PMX 测试检查 UV 覆盖、平铺、材质标记、手动覆盖和旧版规则。
-
-如需编译 Fika，请在构建时传入自己的 Fika.Core.dll。编译通过只能验证引用和接口。实际联机同步、游戏内展示、角色注册、装备交互和现有存档兼容性需要配合本地游戏及角色资源另行验证。
-
-## 换装和分发检查
-
-在仓库根目录执行以下离线测试。
-
-```powershell
-dotnet run --project SDK/Tests/OutfitTests.csproj
-python -B SDK/Tests/LicenseChecks.py
-pwsh -NoProfile -File SDK/Tests/Test-Notices.ps1
-```
-
-测试枚举 4096 个部位组合，检查许可文件缺失、冲突与篡改。上面的兼容性测试还会验证旧配置迁移和新配置优先。
-
-游戏内另行核对未保存的手动试穿、同名角色、缺件、战局禁用、快速切页、重登持久化和断网后的档案状态。检查第一人称、本人第三人称、队友、手持武器和原本已隐藏的装备。使用独立服务端验证整套换装、单独切换语音和重登后的保存结果。
-
-验证装备渲染器时，将 SDK/Tests/GearVisibilityTests.cs 与 SDK/Client/GearVisibility.cs 复制到隔离 Unity 工程的 Assets/Editor/，运行 GearVisibilityTests.Run，检查隐藏、按相机恢复、瞄具排除、预隐藏与销毁。另将 SDK/Tests/LicenseSmoke.cs 复制到独立 SDK 副本的 Unity/Assets/Editor/，运行 LicenseSmoke.Run 检查完整包和模型包。两个测试都无需真实角色素材。
-
-## 4.1 历史舞蹈联机回归测试
-
-下列命令仅用于 4.1-legacy。当前 5.0 构建暂不支持 Fika。
-
-指定本机 Fika.Core.dll 后，用以下命令验证命令判定、转盘再次触发、主从时钟、跟跳和停止。测试使用模拟数据包，实际局域网联机和游戏内画面请按[验收清单](SDK/Docs/Dance.md)检查。
-
-```powershell
-$env:CB_TEST_FIKA = "$env:CB_GAME/BepInEx/plugins/Fika/Fika.Core.dll"
-./Build.ps1 -WithDance -FikaDll $env:CB_TEST_FIKA
-dotnet run --project SDK/Tests/Split -c Release "-p:FikaDll=$env:CB_TEST_FIKA"
-```
+SPT 4.1.6 的资源回读、换装与 Fika 回归步骤已随对应代码归档至 [4.1-legacy 的验证手册](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/VERIFY.md)。当前 5.0 的跨模块回归与复现命令见[耦合审计](docs/architecture/耦合审计.md)。
 
 ## P5.8 藏身处动作回归
 

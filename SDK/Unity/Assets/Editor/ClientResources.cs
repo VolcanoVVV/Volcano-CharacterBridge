@@ -51,6 +51,24 @@ namespace CharacterBridge.EditorTools
                             var shader = bundle.LoadAsset<Shader>(path);
                             if (!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
                                 throw new Exception("Shader verification failed: " + path);
+                            if (path == "Assets/SceneReceiver.shader") {
+                                var probe = new Material(shader);
+                                try {
+                                    if (probe.passCount != 7 || probe.FindPass("Relight") != 0 ||
+                                        probe.FindPass("Heat") != 1 || probe.FindPass("RaisedIris") != 2 ||
+                                        probe.FindPass("IncidentBefore") != 3 || probe.FindPass("IncidentAfter") != 4 ||
+                                        probe.FindPass("IncidentRelight") != 5 || probe.FindPass("IncidentCheck") != 6)
+                                        throw new Exception("SceneReceiver pass layout changed.");
+                                } finally { UnityEngine.Object.DestroyImmediate(probe); }
+                            }
+                            if (path == "Assets/EyeFilm.shader") {
+                                var probe = new Material(shader);
+                                try {
+                                    if (probe.FindPass("LidShade") != 1 || probe.FindPass("ExpressionShade") != 2 ||
+                                        probe.FindPass("ExpressionIris") != 3)
+                                        throw new Exception("EyeFilm pass layout changed.");
+                                } finally { UnityEngine.Object.DestroyImmediate(probe); }
+                            }
                             if (path == "Assets/EdgeResolve.shader") {
                                 var probe = new Material(shader);
                                 try {

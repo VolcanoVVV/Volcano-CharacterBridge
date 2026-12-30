@@ -53,7 +53,7 @@ public static class CBStyleTests {
       Check(portrait.FindPass("ArtInkGuide")>=0&&portrait.FindPass("ArtInkTrace")>=0,"art passes");
       Check(portrait.GetVector("_CBStrokeStyle").x==(preset.artInk?3:0),"hair zone "+preset.name);
       bool paint=preset.name=="经典卡通/原神"||preset.name=="混合光照/异环";
-      Check(preset.artInk==(preset.name=="混合光照/鸣潮"||paint),"opt-in "+preset.name);
+      Check(preset.artInk==(preset.name=="混合光照/鸣潮"||preset.name=="原创/淡彩"||paint),"opt-in "+preset.name);
       Check(code.Contains("#define CB_DIRECTED_PAINT 1")==paint,"technique "+preset.name);
       Check(code.Contains("#define CB_GI_PAINT 1")==(preset.technique==CBStyleProfile.Look.Technique.Genshin),"GI variant "+preset.name);
       Check(code.Contains("#define CB_NTE_PAINT 1")==(preset.technique==CBStyleProfile.Look.Technique.NTE),"NTE variant "+preset.name);

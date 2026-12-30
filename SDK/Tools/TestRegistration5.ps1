@@ -27,11 +27,12 @@ New-Item -ItemType File -Path "$fixture/.cb-fixture" | Out-Null
 New-Item -ItemType Directory -Path $mod | Out-Null
 Write-Host "Isolated fixture $fixture"
 Copy-Item -LiteralPath "$sdk/SharedServer/bin/Release/net10.0/CharacterBridge.Server.dll" -Destination $mod
-$checks = Get-Content -LiteralPath "$Archives/SHA256SUMS.txt"
+. "$PSScriptRoot/RoleArchiveChecks.ps1"
+$checks = @(Get-Content -LiteralPath "$Archives/SHA256SUMS.txt")
 foreach ($id in $Roles) {
     $archive = (Resolve-Path -LiteralPath "$Archives/$id.zip").Path
     $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
-    if ($checks -cnotcontains "$hash  $id.zip") { throw "Role archive hash mismatch: $id" }
+    Assert-CbRoleDigest -Lines $checks -Id $id -Digest $hash
     & "$PSScriptRoot/TestRoleZip.ps1" -Archive $archive -Id $id -DataOnly
     # Never import old BepInEx plugins or an executable from a data package.
     $prefix = "SPT_Runtime/user/mods/CharacterBridge.Server/Roles/$id/"

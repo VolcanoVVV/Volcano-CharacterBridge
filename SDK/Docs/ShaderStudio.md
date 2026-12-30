@@ -1,5 +1,7 @@
 # Shader Studio · 角色渲染风格与自动材质
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/ShaderStudio.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用于 CharacterBridge 0.8.46 的 Unity 2022.3.43f1 工程。目标平台是 Windows D3D11。所有风格按角色保存，配置由编辑器读取，客户端继续使用 Render API 2。
 
 [终末地第 12 版预设与随包滑块](终末地渲染.md) · 支持脸部 SDF、发束 HN/P、独立眼部高光与按分区调节。

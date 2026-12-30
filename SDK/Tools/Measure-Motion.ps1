@@ -29,6 +29,14 @@ if ($PSCmdlet.ParameterSetName -eq 'Raid') {
     $parts=@('motion_before_ms','motion_after_ms','motion_upper_ms','motion_hem_ms')
     $probe=$parts+@('motion_fit_cycles','thread_cycles','il2cpp_start_bytes','il2cpp_end_bytes')
     $breakdown=@($probe | Where-Object {$_ -in $fields}).Count -gt 0
+    $windows='il2cpp_window_mask' -in $fields
+    $sections='world','collect','draw','motion','chains','post','upper'
+    if ($windows) {
+        if (!$breakdown -or 'il2cpp_drop_mask' -notin $fields) {throw 'Incomplete IL2CPP window capture'}
+        foreach ($section in $sections) {
+            if ("il2cpp_${section}_delta" -notin $fields) { throw "Missing IL2CPP window $section" }
+        }
+    }
     if ($breakdown) {
         if (!$detailed) {throw 'Missing base motion capture'}
         foreach ($column in $probe) {
@@ -51,11 +59,22 @@ if ($PSCmdlet.ParameterSetName -eq 'Raid') {
         $steps=0
         $passes=0
         $times=[double[]]::new($n)
+        $frames=[double[]]::new($n)
+        $large=$largeSlow=0
+        $samples=@{}
+        $events=@{}
+        if ($windows) {
+            foreach ($section in $sections) {
+                $samples[$section]=[Collections.Generic.List[long]]::new()
+                $events[$section]=0
+            }
+        }
         $i=0
         $sums=@{}
         foreach ($row in $group.Group) {
             $ms=Read-MotionNumber $row.frame_ms
             $total+=$ms
+            $frames[$i]=$ms
             $time=Read-MotionNumber $row.secondary_ms
             $times[$i++]=$time
             if ($ms -gt 1000/30) { $slow++;if ($time -gt 20) {$spikes++} }
@@ -71,6 +90,24 @@ if ($PSCmdlet.ParameterSetName -eq 'Raid') {
                 if ($start -gt 0 -and $end -gt 0) {
                     $heapRows++
                     if ($end -lt $start) {$drops++}
+                    if ($start-$end -ge 16MB) {
+                        $large++
+                        if ($ms -gt 1000/30) { $largeSlow++ }
+                    }
+                    if ($windows) {
+                        $mask=[int]::Parse($row.il2cpp_window_mask,$invariant)
+                        $fall=[int]::Parse($row.il2cpp_drop_mask,$invariant)
+                        if ($mask -lt 0 -or $mask -gt 127 -or ($fall -band $mask) -ne $fall) {throw 'Invalid IL2CPP window mask'}
+                        $bit=1
+                        foreach ($section in $sections) {
+                            if ($mask -band $bit) {
+                                $value=[long]::Parse($row."il2cpp_${section}_delta",$invariant)
+                                $samples[$section].Add($value)
+                                if ($fall -band $bit) { $events[$section]++ }
+                            }
+                            $bit=$bit -shl 1
+                        }
+                    }
                 }
                 if ($thread -gt 0 -and $fitCycles -gt 0) {$cycles++}
                 if ('dotnet_pause_ms' -in $fields -and (Read-MotionNumber $row.dotnet_pause_ms) -gt 0) {$netPauses++}
@@ -88,8 +125,14 @@ if ($PSCmdlet.ParameterSetName -eq 'Raid') {
         }
         if ($total -le 0) { throw 'Invalid capture duration' }
         [Array]::Sort($times)
+        [Array]::Sort($frames)
+        $tail=[int][Math]::Ceiling(.01*$n)
+        $slowTime=0.0
+        for ($j=$n-$tail;$j -lt $n;$j++) { $slowTime+=$frames[$j] }
         $result=[ordered]@{
             Route=$group.Name; Frames=$n; FPS=[math]::Round(1000*$n/$total,2)
+            OnePercentLow=[math]::Round(1000*$tail/$slowTime,2)
+            FrameP99Ms=$frames[[math]::Ceiling(.99*$n)-1]
             SecondaryMs=[math]::Round(($times | Measure-Object -Average).Average,4)
             SecondaryP99Ms=$times[[math]::Ceiling(.99*$n)-1]
             SlowFrames=$slow; SlowWithSecondaryOver20=$spikes; Detailed=$detailed
@@ -105,6 +148,17 @@ if ($PSCmdlet.ParameterSetName -eq 'Raid') {
             $result.HemDominant=$dominant.motion_hem_ms
             $result.HeapSamples=$heapRows
             $result.HeapDecreases=$drops
+            $result.HeapDrops16MiB=$large
+            $result.SlowWithHeapDrop16MiB=$largeSlow
+            if ($windows) {
+                foreach ($section in $sections) {
+                    $list=$samples[$section]
+                    $list.Sort()
+                    $result["${section}HeapSamples"]=$list.Count
+                    $result["${section}DropFrames"]=$events[$section]
+                    $result["${section}MedianDeltaBytes"]=if ($list.Count) { $list[[math]::Floor($list.Count/2)] } else { $null }
+                }
+            }
             $result.FitCycleSamples=$cycles
             $result.DotNetPauseFrames=$netPauses
         }

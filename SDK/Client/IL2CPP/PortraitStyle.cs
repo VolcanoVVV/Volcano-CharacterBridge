@@ -8,6 +8,7 @@ internal sealed class PortraitStyle {
     internal readonly LightingRig rig = new LightingRig();
     internal bool lighting = true, distance = true, lod = true;
     internal bool adaptiveShadows;
+    internal bool lensShadows=true,lensMotion=true;
     internal float FogGain = 1, SnowGain = 1, FarGain = 1, FarStart = 15, FarEnd = 65;
     internal float illumination = .82f, smoothing = .68f, folds = .69f, thickness = 1.45f, contrast;
     internal float width = 1.15f, opacity = .9f, blend = .72f, bulbs = .76f, contact = .65f;
@@ -39,6 +40,7 @@ internal sealed class PortraitStyle {
         fx.FaceFocus = focus;
         fx.DistanceLod = lod;
         fx.AdaptiveShadows = adaptiveShadows;
+        fx.LensShadows = lensShadows;
         fx.SetShadows(shadows, softness);
     }
 }

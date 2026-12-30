@@ -1,0 +1,18 @@
+// PrivatePremulRGBA FC9AFAB502F660752DA32059D117A73B1DCCCBBBA50B7F008B7882EFBE2E9DA8
+  // The orbit camera can lose the native Toon draw to host occlusion.
+  // Reuse the visible surface's own cutouts, lighting and colour, while
+  // testing and restoring the world depth in the same rasterization.
+  Pass {
+   Name "CBOrbitVisibleV1"
+   Cull Off ZWrite On ZTest LEqual Blend Off ColorMask RGBA
+   CGPROGRAM
+   #pragma vertex vertLook
+   #pragma fragment orbitVisible
+   #pragma target 3.0
+   #include "PortraitSurface.cginc"
+   half4 orbitVisible(VOut i):SV_Target {
+    CBVeilDepth(i);
+    return preview(i);
+   }
+   ENDCG
+  }

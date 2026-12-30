@@ -36,7 +36,7 @@ internal sealed partial class WorkshopRuntime {
  internal bool UseLocal=>bench?.UseLocal(Rendering.Local)??Rendering.Local;
  void SetupDiagnostics(){
   liveStats=General("诊断","显示帧时间",false,"左上角显示实时 FPS、整帧耗时及角色合成数据。基准测试期间自动显示。");
-  comparison=General("诊断","对照项目",FrameBench.All,new ConfigDescription("整体优化对比独立和共享合成。单项对照均启用 Portrait 2.0。分区对照需要两个分开的预览角色，阴影对照需要清晰档、角色距离分级和中远景战局机位。",new AcceptableValueList<string>(FrameBench.All,FrameBench.Local,FrameBench.Pool,FrameBench.Partition,FrameBench.Shadows)));
+  comparison=General("诊断","对照项目",FrameBench.All,new ConfigDescription("整体优化对比独立和共享合成。单项对照启用共享合成。檐下光照 3.4 与 3.5 在同套资源对照，请站在日间屋檐下。光照 3.3 与 3.4 在同一套资源上切换，需固定战局第三人称、关闭棚光。统一受光对比旧版和 3.1。原生延迟光照仅在 3.1 下比较，需固定战局第三人称、关闭棚光、有直射光的 HDR 延迟相机。分区需两个分开的预览角色。近景自阴影合并需单人双等大阴影图，远景阴影需清晰档和距离分级。舞蹈深度合并需支持该通道的角色单人跳舞。",new AcceptableValueList<string>(FrameBench.All,FrameBench.Scene35,FrameBench.Scene34,FrameBench.Scene31,FrameBench.Deferred,FrameBench.Local,FrameBench.Pool,FrameBench.Partition,FrameBench.Shadows,FrameBench.Paired,FrameBench.Orbit)));
   compareKey=General("诊断","对照测试",new KeyboardShortcut(KeyCode.F8,KeyCode.LeftControl),"固定场景后按一次开始 A/B/B/A 对照，再按取消。按「对照项目」选择两组差异。报告在 BepInEx/CharacterBridge/Benchmarks。");
   sampleSeconds=General("诊断","每轮采样秒数",8,new ConfigDescription("每轮另含 2 秒预热。四轮结束后自动恢复当前设置。",new AcceptableValueRange<int>(4,30)));
  }
@@ -68,6 +68,21 @@ internal sealed partial class WorkshopRuntime {
    frameWork.BodyPixels+=fx.BodyPixels;
    frameWork.HeadPixels+=fx.HeadPixels;
    frameWork.Casters+=fx.CasterDraws;
+   if(fx.LastFusedOrbit)frameWork.FusedOrbits++;
+   frameWork.UnifiedSurfaces+=fx.LastUnified;
+   if(bench?.Project==FrameBench.Scene35){
+    frameWork.Requested35|=fx.LastRequested35;
+    frameWork.Lamps34+=fx.LastLocalLights;
+    frameWork.SkyQueries+=fx.LastSkyQueries;
+   }
+   if(bench?.Project==FrameBench.Scene34){
+    frameWork.Requested34|=fx.LastRequested34;
+    frameWork.Lamps34+=fx.LastLocalLights;
+   }
+   if(fx.LastIncidentPixels>0){
+    frameWork.IncidentPixels+=fx.LastIncidentPixels;
+    frameWork.IncidentCheck=fx.LastIncidentCheck;
+   }
    frameWork.Add(unchecked((int)pack.file.Crc));
    count+=fx.LastDraws;
   }
@@ -114,6 +129,7 @@ internal sealed partial class WorkshopRuntime {
  }
  void Notice(string text,float seconds=6){notice=text;noticeUntil=Time.unscaledTime+seconds;}
  internal void CancelBenchmark(string reason){
+  Portrait.Benchmark34=Portrait.Benchmark35=null;
   stages.Cancel();
   if(bench==null)return;
   bench=null;
@@ -146,7 +162,10 @@ internal sealed partial class WorkshopRuntime {
     log("Portrait comparison skipped / 当前游戏不支持局部合成");
     return;
    }
+   if(skyTrace!=null||savingSky){Notice("请先结束光照记录，等待保存后再采集帧耗");return;}
    bench=new FrameBench(sampleSeconds.Value){Project=comparison.Value};
+   Portrait.Benchmark34=bench.LightingTrial;
+   Portrait.Benchmark35=bench.ShelterTrial;
    benchmarkViews.Clear();
    hudFrames=0;hudMs=0;frameWork=default;previousTick=0;
    nextHud=0;noticeUntil=0;
@@ -170,7 +189,20 @@ internal sealed partial class WorkshopRuntime {
     frameWork.Add(Rendering.Local?1:0);frameWork.Add(Rendering.SmoothLenses?1:0);
      frameWork.Add(Rendering.Transient?1:0);frameWork.Add(Rendering.Partition?1:0);
      frameWork.Add(Rendering.Style.adaptiveShadows?1:0);frameWork.Add(Rendering.Style.lod?1:0);
+    if(bench.Project==FrameBench.Scene34||bench.Project==FrameBench.Scene35){
+     var rig=Rendering.Style.rig;
+     if(bench.Project==FrameBench.Scene35){
+      frameWork.Add(rig.dayDiffuse.GetHashCode());frameWork.Add(rig.dayOpenings?1:0);
+      frameWork.Add(rig.sky.GetHashCode());frameWork.Add(rig.roof.GetHashCode());
+      frameWork.Add(rig.transition.GetHashCode());
+     }
+     frameWork.Add(rig.smoothSelfShadow?1:0);
+     frameWork.Add(rig.overheadDiffuse.GetHashCode());frameWork.Add(rig.lampPigment.GetHashCode());
+     frameWork.Add(rig.nightSkyTint.GetHashCode());frameWork.Add(rig.localShadows?1:0);
+    }
     bench.Step(frameWork);
+    Portrait.Benchmark34=bench.LightingTrial;
+    Portrait.Benchmark35=bench.ShelterTrial;
     if(bench.Done){
      var completed=bench;
      bench=null;
@@ -180,7 +212,7 @@ internal sealed partial class WorkshopRuntime {
    }
    if(Time.unscaledTime>=nextHud&&hudMs>0){
     nextHud=Time.unscaledTime+.35f;
-    string phase=bench==null?"":$"   ABBA {bench.Phase+1}/4 {(bench.Optimized?"B":"A")} {(bench.Warming?"warm":"record")} {bench.Remaining:F1}s";
+    string phase=bench==null?"":$"   {bench.Project}   ABBA {bench.Phase+1}/4 {(bench.Optimized?"B":"A")} {(bench.Warming?"warm":"record")} {bench.Remaining:F1}s";
     liveText=$"FPS {1000*hudFrames/hudMs:F1}    {hudMs/hudFrames:F2} ms    {(UsePortrait2?"P2":"Classic")}{phase}\n"+
       $"Portrait {frameWork.Draws} meshes   {frameWork.Targets} targets   {frameWork.Pixels/1e6:F2} MP   {frameWork.Bytes/1048576d:F1} MiB   CPU prep {frameWork.PrepareMs:F3} ms";
     hudMs=0;hudFrames=0;
@@ -198,6 +230,11 @@ internal sealed partial class WorkshopRuntime {
    $"每轮 {completed.Duration/1000:F0} 秒，另预热 2 秒   对照项目 {completed.Project}   平滑镜片 {Rendering.SmoothLenses}\n"+
    $"基准配置   局部合成 {Rendering.Local}   临时颜色缓冲 {Rendering.Transient}   分区捕获 {Rendering.Partition}   远景自阴影分级 {Rendering.Style.adaptiveShadows}   角色距离分级 {Rendering.Style.lod}\n"+
    $"VSync={QualitySettings.vSyncCount}   targetFrameRate={Application.targetFrameRate}   可能另有游戏或驱动限帧";
+  if(completed.Project==FrameBench.Scene34||completed.Project==FrameBench.Scene35){
+   if(completed.Project==FrameBench.Scene35)header+=$"\n日间漫射 {Rendering.Style.rig.dayDiffuse:F2}   檐下开口检测 {Rendering.Style.rig.dayOpenings}";
+   var rig=Rendering.Style.rig;
+   header+=$"\n平滑自阴影 {rig.smoothSelfShadow}   局部投影 {rig.localShadows}   顶灯 {rig.overheadDiffuse:F2}   保色 {rig.lampPigment:F2}   冷色 {rig.nightSkyTint:F2}";
+  }
   if(QualitySettings.vSyncCount>0||Application.targetFrameRate>0)header+="\n检测到同步或帧率上限设置。接近上限时请重点看 GPU 耗时、P95 和提交成本。";
   Notice("A/B complete   |   Saving report...");
   writing=true;

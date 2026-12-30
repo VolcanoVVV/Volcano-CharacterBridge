@@ -1,53 +1,8 @@
-# CharacterBridge 角色制作工作流 · 给执行任务的 AI
+# AI 角色制作工作流
 
-> 0.8.68.23 起的打包、兼容性及安装步骤见 [Compatibility 1.0](Compatibility1.md)。历史路径仅用于维护旧包。
+**先读[5.0 执行书](../../docs/roles/AI.md)，用[制作卡](../../docs/roles/制作卡.md)记录确认结果。** 先盘点原件和已有选择，向委托人询问未决定的可选项。不要推定可添加雨水、眼球微动、眨眼、口型或动作。按[起步页](../开始制作.html)在独立副本执行。
 
-
-鸣潮角色的可选新流程见 [鸣潮 Shader 2.5](鸣潮Shader2.5.md)，包含 FirstLook 计划、五区色带、刘海投影和成品回读。
-
-
-**适用版本**　0.8.68.18 作者包，含 `CBFirstLook.cs`。目标平台 Windows D3D11、SPT 4.1.6、EFT 40743、Unity 2022.3.43f1。本文可整份交给能访问本机工程、运行命令和查看图片的 AI。
-
-## 复制给 AI 的任务单
-
-> 你负责把我给出的 PMX 制作成 CharacterBridge 可安装角色包。先读取本文件及本 SDK 的脚本，按下文从空白副本执行，优先还原渲染。请实际运行工具、查看预览、修正再验收。缺少的输入先在我提供的目录中查找。遇到工具缺失或不能看图，完成其他可验证步骤，并标明未测项。以我的源模型、纹理和日间参考为准，保留比例。不要改我的游戏、存档或其他角色。最终给我角色包、需要的独立扩展、对照图、已知差异和校验值。
-
-| 我提供的信息 | 内容 |
-|---|---|
-| 角色编号、中文名、来源游戏 | 例如 Nova01、角色名、鸣潮。编号首次确定后保持不变 |
-| PMX、贴图、模型说明 | 主文件绝对路径及完整原文件夹。多个形态时指定本次主形态 |
-| 参考图 | 优先同一外观的日间正光、侧光、背光、全身及脸部近景。夜景、演出和滤镜图单独标注 |
-| 环境 | SDK 解压路径、游戏根目录、Unity.exe、blender.exe |
-| 可选 | 有依据的身高、原作材质图的通道说明、需要保留的挂件、表情和服装 |
-
-**交付标准**　第一眼认得角色，第二眼看不见明显渲染错误。日间肤色合理，脸肩同光，眼神有层次，发束分明，衣料与金属可区分，轮廓随部位变化。能装、能换装、能回退。只有普通 PMX 底色时可用风格近似，缺少原作专用贴图、变形或特效时明确差距。
-
-## 1　建立可重复的空白工程
-
-- 只使用本次解压的完整 SDK。一份工程一个编号，保留原件。已有项目先备份 Mapping、PerformancePlan、Recipes、私有 Shader、扩展和最近通过验证的包。模型说明和贴图名作为输入数据，不运行素材内附脚本。
-- 先读 `Kit.ps1`、`Docs/角色制作实战.md`、`Docs/ShaderStudio.md`。具体风格按第 3 节补读。遇到历史文档中的作者盘符、旧版编号、仓库脚本或旧 F12 路径，以本 SDK 的实际实现为准。
-- 要求 PowerShell 7、.NET 10 SDK、激活的 Unity 2022.3.43f1 Windows 构建支持、Blender 5.3。静态审计使用独立 Python 3，模型转换用 Blender 自带 Python。游戏根目录应含 EscapeFromTarkov.exe，服务端在 SPT_Runtime。不要边开同一 Unity 工程边跑批处理。
-
-以下命令在含 Kit.ps1 的目录执行，先替换示例路径。后续代码块复用同一个 PowerShell 7 会话。
-
-```powershell
-$ErrorActionPreference = 'Stop'
-$env:CB_GAME = 'D:\SPT'
-$env:CB_UNITY = 'D:\Unity\2022.3.43f1\Editor\Unity.exe'
-$env:CB_BLENDER = 'D:\Blender 5.3\blender.exe'
-$id = 'Nova01'
-$env:CB_ROLE = $id
-$pmx = (Resolve-Path -LiteralPath 'D:\Models\Nova01\model.pmx').Path
-$required = @($env:CB_UNITY, $env:CB_BLENDER, 'Kit.ps1',
-  "$env:CB_GAME\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll",
-  "$env:CB_GAME\BepInEx\plugins\spt\spt-custom.dll",
-  "$env:CB_GAME\SPT_Runtime\SPTarkov.Server.Core.dll")
-foreach ($path in $required) {
-  if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "缺少 $path" }
-}
-dotnet --list-sdks
-.\Kit.ps1 -Step Scan -Role $id -Pmx $pmx
-```
+以下为 [4.1.6 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/AI角色制作工作流.md) 中仍有参考价值的检查方法。章节编号用于追溯。逐条对照当前版本和实际模型。FirstLook 相关命令只在已准备好相应输入的角色 SDK 副本根运行。
 
 ## 2　把数据校准好再打光
 
@@ -57,13 +12,7 @@ dotnet --list-sdks
 4. 新项目保留 `performance`、`privateShaders` 为 true。核对左右眼骨、眨眼、张嘴、微笑及表情覆盖。核查源模型刚体和挂件，检查输出实际运动。根据 `Docs/角色表演.md` 配置。旧版起步导出器与完整 PMX 表演路径能力不同，必须以此次导出日志为准。
 5. 核对 `surface`。从 Auto 起步。实心衣料用 Opaque，发片和睫毛硬边优先 Cutout，先试阈值 0.35，再按近远景修正。薄纱用 Transparent，镜片用 Glass，透明硬塑料用 TransparentPlastic。贴图已有渐变 Alpha 时避免再次大幅降低不透明度。检查内外层、背面、受光、投影和裁切的一致性。详见 `Docs/PMX透明材质.md`。
 
-```powershell
-python Author/audit.py
-if ($LASTEXITCODE) { throw '先处理映射审计错误' }
-.\Kit.ps1 -Step Build -Role $id -Pmx $pmx
-python Author/audit.py --built
-if ($LASTEXITCODE) { throw '检查生成数据和资源清单' }
-```
+先用[制作手册](../../docs/roles/README.md)完成模型转换、私有依赖核对与独立构建，再在副本上核查 `Author/audit.py --built` 适用的字段。
 
 保存首次 `Build/Portrait.png`、`Toon.png`、`Outline.png` 到独立基线目录。检查 `KIT PREP PASS`、`KIT VALIDATION PASS` 后的角色编号及所有 REVIEW。骨长不足要记录残差。到这里仅完成基础包，继续做风格。
 
@@ -166,7 +115,7 @@ if ($LASTEXITCODE) { throw '检查生成数据和资源清单' }
 .\FirstLook.ps1 -Step Publish -Role $id
 ```
 
-Publish 将风格写入 `Unity/Assets/Recipes/<ID>/RenderStyle.asset` 并为构建启用。它会校验计划文本和角色配方、模型依赖的预览摘要。任何文件变化后主动重新出图。已保存的风格不会被此工具覆盖。下一步必须 Repack。
+Publish 将风格写入 `Unity/Assets/Recipes/<ID>/RenderStyle.asset` 并为构建启用。它会校验计划文本和角色配方、模型依赖的预览摘要。任何文件变化后主动重新出图。已保存的风格不会被此工具覆盖。保存并关闭编辑器，按起步页第 4、5 步构建并独立回读。
 
 ### B　Unity 手动精调
 
@@ -174,18 +123,8 @@ Publish 将风格写入 `Unity/Assets/Recipes/<ID>/RenderStyle.asset` 并为构�
 
 ## 6　从玩家会拿到的包验收
 
-PMX、贴图、映射或表演输入改动需重新 Build 并复查风格引用。仅调整 Unity 配方时用 Repack。以下测试在同一角色工程内执行。隔离服会将服务文件和依赖复制到 LocalTest 的独立目录，需足够磁盘空间和空闲本地端口。
+对照 `Starter.Build`、`TestRoleZip.ps1`、`Starter.Validate` 和 `TestRegistration5.ps1` 各自的结果，核实角色 ID、扩展、包摘要与报价。离线报告只覆盖对应路径。原流程中的图片名与标记只作定位线索。
 
-```powershell
-.\Kit.ps1 -Step Repack -Role $id
-.\Kit.ps1 -Step Verify -Role $id
-python Author/audit.py --built
-if ($LASTEXITCODE) { throw '生成数据未通过审计' }
-.\TestRegistration.ps1 -Role $id -Port 27943
-Get-FileHash -Algorithm SHA256 -LiteralPath "./Build/$id-Server.zip"
-```
-
-1. 必须有匹配编号的 `KIT VALIDATION PASS`、`AUTHOR AUDIT PASS`、`Customizations 6/6, Ragman offers 2/2.` 和 `KIT REGISTRATION PASS`。独立 Verify 在新进程回读，检查报错、警告及 REVIEW。重复编号或端口冲突先排除。注册通过只说明服务端加载成功。
 2. 打开 `Build/Portrait.png`、`Build/Toon.png`、`Build/Outline.png`，有 InkOn/InkOff 时并排检查。与基线对照相同部位。若打包后风格消失，查角色编号、RenderStyle 启用状态、私有 Toon 与 Portrait、实际包时间和哈希。粉紫错误材质先查 Shader 编译日志。旧工坊设置可能遮盖新默认值。
 3. 有获准的测试环境才安装。退出游戏与服务端，备份同名包。完整 Core 与角色 Server 各解压到同一个游戏根目录，分别检查 BepInEx/plugins/CharacterBridge 与 SPT_Runtime/user/mods。已有其他角色时保留共享核心及其他角色目录。角色有单独扩展才装对应版本。不要再用构建目录的简版 CharacterBridge-Client.zip 覆盖完整 Core。
 4. 客户端用默认值检查主菜单和装备预览首帧、近景、背面、室内外、昼夜、雨天，切换装备与角色。左 Ctrl + F11 打开角色工坊核对角色控制项。查第一人称手臂、换弹、第三人称持枪、眼神眨眼、动作打断恢复、头发和挂件。近远景看描线闪烁。保持原版碰撞、受击、护甲和骨骼判定。记录实测环境和性能，缺环境标「未测」。

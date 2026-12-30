@@ -37,6 +37,15 @@ public sealed class CharacterDetail {
   float zoom=Mathf.Min(1,1.732051f/Mathf.Max(.01f,Mathf.Abs(camera.projectionMatrix.m11)));
   return Vector3.Distance(camera.transform.position,point)*zoom;
  }
+ // Equivalent distance at 1080 vertical pixels and 60 degrees. Only extend
+ // a world view for magnification. A tiny scope cannot promote the full raid,
+ // and 4K alone must not double the caster radius of the unaided camera.
+ internal static float FocusRange(float meters,float depth,float m11,float height){
+  float focal=Mathf.Abs(m11);
+  if(!(meters>0&&depth>.01f&&focal>1.733f&&focal<1000&&height>0))return meters;
+  float range=depth*1.732051f/focal*Mathf.Max(1,1080f/height);
+  return Mathf.Min(meters,range);
+ }
  public static float Fade(float d,float start,float end)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,d));
  public float Advance(float distance,float dt){
   // 2 m and 4 m hysteresis prevent repeated resets near the cutoffs.

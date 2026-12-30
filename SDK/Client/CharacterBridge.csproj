@@ -22,7 +22,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../API/CharacterBridge.API.csproj" />
+    <Reference Include="$(Interop)/uLipSync.Runtime.dll" Private="false" />
     <Reference Include="$(Interop)/ObjectCulling.dll" Private="false" />
+    <Reference Include="$(Interop)/RenderStack.dll" Private="false" />
     <Reference Include="$(Interop)/Sirenix.Serialization.dll" Private="false" />
     <Reference Include="$(Interop)/PlayerEnums.dll" Private="false" />
     <Reference Include="$(Interop)/Comfort.dll" Private="false" />
@@ -44,4 +46,7 @@
              Link="Runtime/%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="ClientLifecycleTests" />
   </ItemGroup>
+  <Target Name="RequireAmbientInterop" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(Interop)/RenderStack.dll')" Text="SPT 5.0 client requires $(Interop)/RenderStack.dll. Check GameDir and the installed BepInEx interop set." />
+  </Target>
 </Project>

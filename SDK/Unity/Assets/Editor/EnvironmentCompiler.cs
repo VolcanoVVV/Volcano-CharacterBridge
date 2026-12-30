@@ -32,7 +32,7 @@ internal static class EnvironmentCompiler {
    return Hook(text,fog,"if(_CBEnvView1.x==1){c=CBWeatherSurface(c,normalize(i.normal),_CBEnvPreviewPart1,1);}else{"+fog+"}");
   }
   const string scene="\"CBSceneResponse\"=\"2\"";
-  text=Hook(text,scene,scene+" \"CBVisibility\"=\"1\" \"CBLighting\"=\"3\" \"CBLightRig\"=\"1\" \"CBLightModule\"=\"SharedV2\" \"CBEnvironment\"=\"1\"");
+  text=Hook(text,scene,scene+" \"CBVisibility\"=\"1\" \"CBLighting\"=\"3\" \"CBScene31\"=\"1\" \"CBLightRig\"=\"1\" \"CBLightModule\"=\"SharedV2\" \"CBEnvironment\"=\"1\"");
   // Import the verified receiver first. Its include guard suppresses the
   // default receiver in the unmodified legacy material and ink includes.
   string light=Hook(CBShaderIsolation.SceneSource(true),"#include \"Assets/Shared/SceneLightV3.cginc\"",CBShaderIsolation.AdaptiveSource());

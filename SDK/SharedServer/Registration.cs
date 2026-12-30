@@ -20,7 +20,7 @@ public record Metadata : IModMetadata {
     public string ModGuid {get;init;} = "com.volcano.characterbridge.server";
     public string Name {get;init;} = "Volcano-CharacterBridge Server";
     public string Author {get;init;} = "Volcano";
-    public Version Version {get;init;} = new("2.0.0");
+    public Version Version {get;init;} = new("2.0.1");
     public Range SptVersion {get;init;} = new("~5.0.0");
     public string License {get;init;} = "GPL-3.0-only";
     public Dictionary<string, Range>? ModDependencies {get;init;} = new();
@@ -122,13 +122,16 @@ public sealed class Registration(LocaleTable locales,TemplateTable templates,
   foreach(var part in parts){
    var price=part.GetProperty("price").GetDouble();
    Require(price>=0,"invalid price");
-   r.Offers.Add(new Suit{Id=Field(part,"outfitId"),Tid=Field(part,"traderId"),SuiteId=Field(part,"suiteId"),
+   // TacticalClothingView resolves requirements.requiredTid independently
+   // of the seller. Bridge clothing uses the declared trader for both.
+   MongoId trader=Field(part,"traderId");
+   r.Offers.Add(new Suit{Id=Field(part,"outfitId"),Tid=trader,SuiteId=Field(part,"suiteId"),
     ExternalObtain=false,InternalObtain=true,IsHiddenInPVE=false,IsActive=true,
-    Requirements=new SuitRequirements{LoyaltyLevel=part.GetProperty("loyaltyLevel").GetInt32(),
+    Requirements=new SuitRequirements{RequiredTid=trader,LoyaltyLevel=part.GetProperty("loyaltyLevel").GetInt32(),
      ProfileLevel=part.GetProperty("profileLevel").GetDouble(),Standing=part.GetProperty("standing").GetDouble(),SkillRequirements=[],
      QuestRequirements=part.GetProperty("questRequirements").Deserialize<List<string>>(),
      AchievementRequirements=part.GetProperty("achievementRequirements").Deserialize<List<string>>(),
-     ItemRequirements=[new ItemRequirement{Count=price,Tpl=Field(part,"currencyId"),OnlyFunctional=false}]}
+     ItemRequirements=[new ItemRequirement{Type="ItemRequirement",Count=price,Tpl=Field(part,"currencyId"),OnlyFunctional=false}]}
    });
   }
   return r;

@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 
 // Fixed poses, real pilot assets and the production command buffers. Never
 // use an editor camera's default depth, post stack or an installed game.
-public static class RenderBudgetTests {
+public static partial class RenderBudgetTests {
     static void Require(bool ok, string why) {
         if (!ok) throw new InvalidOperationException(why);
     }
@@ -16,14 +16,16 @@ public static class RenderBudgetTests {
         public GameObject root;
         public SkinnedMeshRenderer skin;
         public Portrait fx;
+        public readonly Profile profile;
         AssetBundle pack;
+        EyeDriver eyes;
         public Subject(string id, AssetBundle shared, PortraitStyle style) {
             string key = "characterbridge/" + id.ToLowerInvariant() + ".bundle";
             string path = Path.Combine(Environment.GetEnvironmentVariable("CB_GAME"),
                 "SPT_Runtime/user/mods/Volcano-" + id, "bundles", key);
             pack = AssetBundle.LoadFromFile(path);
             try {
-                var p = CharacterAsset.Read(pack, key);
+                var p = profile = CharacterAsset.Read(pack, key);
                 root = Object.Instantiate(pack.LoadAllAssets<GameObject>().Single());
                 root.SetActive(true);
                 skin = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
@@ -35,6 +37,8 @@ public static class RenderBudgetTests {
                 fx.Track(skin, null);
                 fx.SetPreview(skin, true);
                 style.Apply(fx);
+                eyes=new EyeDriver(p,skin,fx,null,new EyeSettings());
+                eyes.shade.Begin(skin);
                 var pose = new Mesh();
                 try {
                     skin.BakeMesh(pose);
@@ -46,7 +50,9 @@ public static class RenderBudgetTests {
         public void Place(float x) {
             root.transform.position += new Vector3(x,0,0) - skin.bounds.center;
         }
+        public void UpdateLids() => eyes.shade.Begin(skin);
         public void Dispose() {
+            eyes?.Dispose();
             fx?.Dispose();
             if (root) Object.DestroyImmediate(root);
             if (pack) pack.Unload(true);
@@ -56,6 +62,7 @@ public static class RenderBudgetTests {
     public static void Run() {
         using var resources = new PortraitResources(part => AssetBundle.LoadFromFile(
             Path.GetFullPath("../Build/ClientResources/characterbridge-" + part.ToLowerInvariant() + ".bundle")));
+        resources.LoadEyes(error => throw new InvalidOperationException(error));
         resources.Activate();
         var style = new PortraitStyle();
         style.Apply(resources.Contour, 1);
@@ -78,9 +85,11 @@ public static class RenderBudgetTests {
                 Compare(cam, a, b, dims.Item1, dims.Item2);
             MeasurePasses(cam,a,b,style);
             b.root.SetActive(false);
+            MeasureActor(cam,a,style,"Daniya");
             DanceDepth(cam,a,"Daniya");
             a.root.SetActive(false);
             b.root.SetActive(true);
+            MeasureActor(cam,b,style,"Perlica");
             DanceDepth(cam,b,"Perlica");
             a.root.SetActive(true);
             b.root.SetActive(false);
@@ -93,6 +102,109 @@ public static class RenderBudgetTests {
             RenderTexture.active = previous;
             Object.DestroyImmediate(cam.gameObject);
             shared.Unload(true);
+        }
+    }
+
+    // A/B/C mirrored rounds. One readback drains the queue per frame so the
+    // editor comparison includes GPU completion. Never report these as EFT FPS.
+    public static void Lighting() {
+        Require(Application.isBatchMode,"batch only");
+        using var resources=new PortraitResources(part=>AssetBundle.LoadFromFile(
+            Path.GetFullPath("../Build/ClientResources/characterbridge-"+part.ToLowerInvariant()+".bundle")));
+        resources.LoadEyes(error => throw new InvalidOperationException(error));
+        resources.Activate();
+        var style=new PortraitStyle();
+        style.rig.transition=0;
+        style.Apply(resources.Contour,1);
+        Portrait.SetSunZenith(115);
+        foreach(var lamp in Object.FindObjectsByType<Light>())lamp.enabled=false;
+        RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight=Color.black;
+        var shared=AssetBundle.LoadFromFile(Path.GetFullPath("../Build/ClientResources/characterbridge-render.bundle"));
+        var cam=new GameObject("Incident budget").AddComponent<Camera>();
+        cam.enabled=false;
+        cam.renderingPath=RenderingPath.DeferredShading;
+        cam.allowHDR=true;cam.allowMSAA=false;
+        cam.clearFlags=CameraClearFlags.SolidColor;
+        cam.backgroundColor=new Color(.09f,.12f,.15f,.27f);
+        cam.transform.SetPositionAndRotation(new Vector3(0,0,3.2f),Quaternion.LookRotation(Vector3.back));
+        cam.fieldOfView=50;cam.cullingMask=1<<22;
+        var key=new GameObject("warm key").AddComponent<Light>();
+        key.type=LightType.Point;key.range=4;key.intensity=4;
+        key.transform.position=new Vector3(.36f,1.32f,.83f);
+        key.color=new Color(1,.77f,.57f);
+        var old=PortraitPlatform.Scissor;
+        try {
+            // Exercise the same shader crop used when the player strips scissor.
+            PortraitPlatform.Scissor=false;
+            foreach(var id in new[]{"Perlica","Daniya"}){
+                using var subject=new Subject(id,shared,style);
+                subject.Place(0);
+                subject.fx.SetPreview(subject.skin,false);
+                foreach(int height in new[]{1080,2160})LightRounds(cam,subject,id,height);
+                Require(cam.commandBufferCount==0,"incident view leaked");
+            }
+            Debug.Log("LIGHT COST PASS");
+        } finally {
+            PortraitPlatform.Scissor=old;
+            Portrait.SetLighting(null);
+            Object.DestroyImmediate(key.gameObject);
+            Object.DestroyImmediate(cam.gameObject);
+            shared.Unload(true);
+        }
+    }
+
+    static void LightRounds(Camera cam,Subject subject,string role,int h) {
+        int w=h*16/9;
+        var previous=RenderTexture.active;
+        var target=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGBHalf);
+        var sync=new Texture2D(1,1,TextureFormat.RGBA32,false);
+        var group=new Portrait.Batch{Primary=true,Transient=true,Partition=true};
+        var fx=subject.fx;
+        var watch=new System.Diagnostics.Stopwatch();
+        const int count=61;
+        var submit=new double[count];
+        var frame=new double[count];
+        int draws=-1;
+        long body=0,head=0;
+        try {
+            cam.targetTexture=target;
+            int round=0;
+            // Each mode occurs equally often at both ends and in the middle.
+            foreach(char phase in "ABCCBABCAACBCABBAC"){
+                round++;
+                bool unified=phase!='A',native=phase=='C';
+                group.UnifiedOverride=unified;
+                group.DeferredOverride=native;
+                group.CheckRound=native?round:0;
+                for(int i=round==1?-70:-16;i<count;i++){
+                    group.Reset();
+                    group.VerifyIncident=native&&i<0;
+                    watch.Restart();
+                    bool ok=fx.PreparePlayer(cam,group,Portrait.Vision.Visible);
+                    long prepared=watch.ElapsedTicks;
+                    cam.Render();
+                    RenderTexture.active=target;
+                    sync.ReadPixels(new Rect(0,0,1,1),0,0,false);
+                    watch.Stop();
+                    Require(ok&&fx.LastLocalLights==1&&(fx.LastUnified>0)==unified,"wrong light selection");
+                    Require((fx.LastIncidentPixels>0)==native,fx.IncidentStatus??"native tile");
+                    if(i<0){
+                        if(i==-16&&native)UnityEngine.Rendering.AsyncGPUReadback.WaitAllRequests();
+                        continue;
+                    }
+                    Require(!native||fx.LastIncidentCheck>0,"missing native overlap");
+                    if(draws<0){draws=fx.CasterDraws;body=fx.BodyPixels;head=fx.HeadPixels;}
+                    Require(fx.CasterDraws==draws&&body==fx.BodyPixels&&head==fx.HeadPixels,"shadow workload changed");
+                    submit[i]=prepared*1000d/System.Diagnostics.Stopwatch.Frequency;
+                    frame[i]=watch.Elapsed.TotalMilliseconds;
+                }
+                Array.Sort(submit);Array.Sort(frame);
+                Debug.Log(FormattableString.Invariant($"LIGHT COST role={role} h={h} round={round} mode={phase} n={count} prep={submit[30]:F4} total={frame[30]:F4} p95={frame[57]:F4} pixels={fx.LastIncidentPixels} hits={fx.LastIncidentCheck} casters={draws} body={body} head={head}"));
+            }
+        } finally {
+            fx.Detach(cam);cam.targetTexture=null;RenderTexture.active=previous;
+            RenderTexture.ReleaseTemporary(target);Object.DestroyImmediate(sync);
         }
     }
 
@@ -147,6 +259,72 @@ public static class RenderBudgetTests {
         }
     }
 
+    // Synchronous 4K lab comparison. Read back one pixel to include GPU
+    // completion. Never interpret this wall time as live raid or GPU time.
+    static void MeasureActor(Camera cam,Subject a,PortraitStyle style,string id) {
+        var mesh=a.skin.sharedMesh;
+        var mats=a.fx.InstancePaint(a.skin);
+        var textures=new System.Collections.Generic.HashSet<Texture>();
+        long indices=0;
+        for(int j=0;j<mats.Length;j++) {
+            indices+=mesh.GetIndexCount(j);
+            foreach(var key in mats[j].GetTexturePropertyNames()) {
+                var texture=mats[j].GetTexture(key);
+                if(texture)textures.Add(texture);
+            }
+        }
+        bool orbit=mats[0].FindPass("CBOrbitVisibleV1")>=0;
+        long bytes=indices*(mesh.indexFormat==UnityEngine.Rendering.IndexFormat.UInt16?2:4);
+        long texels=textures.Sum(t=>(long)t.width*t.height);
+        Debug.Log($"ACTOR COST {id} vertices={mesh.vertexCount} triangles={indices/3} indicesBytes={bytes} slots={mats.Length} shapes={mesh.blendShapeCount} bones={mesh.bindposes.Length} textures={textures.Count} texels={texels} orbit={orbit}");
+        if(Environment.GetEnvironmentVariable("CB_ACTOR_BENCH")!="1")return;
+        var active=RenderTexture.active;
+        var pos=cam.transform.position;
+        var rt=RenderTexture.GetTemporary(3840,2160,24,RenderTextureFormat.ARGB32);
+        var sync=new Texture2D(1,1,TextureFormat.RGBA32,false);
+        var batch=new Portrait.Batch { Transient=true,Partition=true };
+        var timer=new System.Diagnostics.Stopwatch();
+        double[] elapsed=new double[61];
+        try {
+            cam.targetTexture=rt;
+            cam.transform.position=new Vector3(0,0,2.25f);
+            a.Place(0);
+            a.fx.SetPreview(a.skin,false);
+            // A full, B no ink, C no shadows, D neither. R replays the
+            // legacy depth draw on exactly the same mesh and pose.
+            foreach(char phase in "WABDCBCADCDBADACB"+(orbit?"RAARARRA":"")) {
+                bool ink=phase!='B'&&phase!='D',shadows=phase!='C'&&phase!='D';
+                batch.ForceOrbitReplay=phase=='R';
+                Portrait.SetIllustration(style.transmission,ink?style.line:0);
+                a.fx.SetShadows(shadows?style.shadows:0,style.softness);
+                for(int i=phase=='W'?-90:-10;i<elapsed.Length;i++) {
+                    timer.Restart();
+                    batch.Reset();
+                    bool ok=a.fx.PreparePlayer(cam,batch,Portrait.Vision.Visible,a.skin);
+                    cam.Render();
+                    RenderTexture.active=rt;
+                    sync.ReadPixels(new Rect(0,0,1,1),0,0,false);
+                    timer.Stop();
+                    Require(ok&&a.fx.LastFusedOrbit==(orbit&&phase!='R'),"actor benchmark path");
+                    if(i>=0)elapsed[i]=timer.Elapsed.TotalMilliseconds;
+                }
+                if(phase=='W')continue;
+                Array.Sort(elapsed);
+                Debug.Log($"COST {id} {phase} fused={a.fx.LastFusedOrbit} shadows={a.fx.CasterDraws} total={elapsed[30]:F4} p95={elapsed[57]:F4} ms");
+            }
+        } finally {
+            a.fx.Detach(cam);
+            a.fx.SetPreview(a.skin,true);
+            Portrait.SetIllustration(style.transmission,style.line);
+            style.Apply(a.fx);
+            cam.transform.position=pos;
+            cam.targetTexture=null;
+            RenderTexture.active=active;
+            RenderTexture.ReleaseTemporary(rt);
+            Object.DestroyImmediate(sync);
+        }
+    }
+
     // Suppress only the native scene draw, after the portrait has been
     // submitted. A solid occluder must still win with the repair active.
     static void DanceDepth(Camera cam,Subject a,string id) {
@@ -182,13 +360,19 @@ public static class RenderBudgetTests {
                 frame.ReadPixels(new Rect(0,0,w,h),0,0,false);
                 return frame.GetPixels32();
             }
-            foreach(int yaw in new[]{0,90,180,270}){
+            bool orbit=fx.InstancePaint(a.skin)[0].FindPass("CBOrbitVisibleV1")>=0;
+            foreach(int yaw in new[]{0,45,90,135,180,225,270,315}){
                 var angle=Quaternion.Euler(0,yaw,0);
                 cam.transform.SetPositionAndRotation(angle*pos,angle*rot);
                 wall.transform.SetPositionAndRotation(cam.transform.position*.5f,angle);
                 var normal=Draw(false,false);
                 var missing=Draw(true,false);
                 var restored=Draw(true,true);
+                Require(fx.LastFusedOrbit==orbit,"orbit depth path "+id);
+                batch.ForceOrbitReplay=true;
+                var replay=Draw(true,true);
+                Require(!fx.LastFusedOrbit,"forced replay ignored");
+                batch.ForceOrbitReplay=false;
                 var intact=Draw(false,true);
                 var covered=Draw(true,true,true);
                 var baseline=Draw(true,false,true);
@@ -201,10 +385,10 @@ public static class RenderBudgetTests {
                         lost++;
                         if(Diff(normal[i],restored[i])<20)recovered++;
                     }
-                    if(Diff(normal[i],intact[i])>10)changed++;
+                    if(Diff(normal[i],intact[i])>10||Diff(restored[i],replay[i])>10)changed++;
                     if(Diff(covered[i],baseline[i])>10)leaks++;
                 }
-                Debug.Log($"ORBIT DEPTH {id} yaw={yaw} lost={lost} recovered={recovered} changed={changed} leaks={leaks}");
+                Debug.Log($"ORBIT DEPTH {id} yaw={yaw} lost={lost} recovered={recovered} changed={changed} leaks={leaks} fused={orbit}");
                 Require(lost>100&&recovered==lost&&changed==0&&leaks==0,"orbit occlusion "+id+" "+yaw);
             }
         } finally {
@@ -246,6 +430,33 @@ public static class RenderBudgetTests {
                 Debug.Log($"SHADOW z={z} fov={fov} adaptive={adaptive} body={fx.BodyPixels} head={fx.HeadPixels} draws={fx.CasterDraws}");
                 return frame.GetRawTextureData();
             }
+            // The legacy and paired shadow passes must project identical casters.
+            // Atlas rasterisation may round a near-edge texel differently.
+            bool pair=SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 &&
+                SystemInfo.supportsGeometryShaders && fx.InstancePaint(a.skin)[0].FindPass("CBPairedDepthV1")>=0;
+            if(pair){
+                void CompareFields(float z,float fov,float x){
+                    batch.SeparateFields=true;
+                    byte[] split;
+                    try { split=Draw(z,fov,false,.31f,x); }
+                    finally { batch.SeparateFields=false; }
+                    int full=fx.CasterDraws;
+                    var both=Draw(z,fov,false,.31f,x);
+                    Require(full==2*a.skin.sharedMaterials.Length && fx.CasterDraws*2==full,"paired shadow submission");
+                    int different=0,max=0;
+                    for(int i=0;i<both.Length;i++){
+                        int delta=Math.Abs(both[i]-split[i]);
+                        if(delta>0){different++;max=Math.Max(max,delta);}
+                    }
+                    Require(different<both.Length/1000 && max<=8,"paired shadow drift "+different+" peak="+max);
+                    Debug.Log($"PAIRED DEPTH PASS z={z} fov={fov} draws={full}/{fx.CasterDraws} different={different} peak={max}");
+                }
+                CompareFields(2.25f,60,.25f);
+                CompareFields(2.25f,60,-.75f);
+                fx.ShadowQuality=2;
+                CompareFields(1.8f,18,.25f);
+                fx.ShadowQuality=1;
+            }
             var near=Draw(3,60,false);
             Require(near.SequenceEqual(Draw(3,60,true)) && fx.BodyPixels==1024L*1024 && fx.CasterDraws>0,"near shadows");
             Require(!near.SequenceEqual(Draw(3,60,true,.31f,-.75f)),"key change");
@@ -255,6 +466,7 @@ public static class RenderBudgetTests {
             Draw(4.7f,34,true);
             Require(fx.HeadPixels==512L*512 && fx.BodyPixels==512L*512,"middle head");
             Draw(4.7f,18,true);
+            Require(fx.CasterDraws==2*a.skin.sharedMaterials.Length,"different map sizes must split");
             Require(fx.HeadPixels==1024L*1024,"head zoom");
             var far=Draw(14,60,false);
             var reduced=Draw(14,60,true);

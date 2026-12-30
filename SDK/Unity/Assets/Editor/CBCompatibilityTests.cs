@@ -27,6 +27,25 @@ public static class CBCompatibilityTests {
   Reject("CB106",()=>sample.optionalFeatures=new[]{"Portrait"});
   Reject("CB107",()=>sample.requiredFeatures=new[]{"FutureSurface"});
   Reject("CB114",()=>sample.vertexLayout="Other");
+  var p=PackageContract.GearFeature;
+  Reject("CB108",()=>sample.requiredFeatures=new[]{"Portrait",p});
+  Reject("CB115",()=>sample.gearStyle=new[]{.5f,.1f,1f,.2f});
+  Reject("CB115",()=>{sample.optionalFeatures=new[]{p};sample.gearStyle=new[]{.5f,.1f,2.1f,.2f};});
+  sample=PackageContract.Create("Example",new[]{"Portrait"});
+  sample.optionalFeatures=new[]{p};
+  Require(RoundTrip().unavailable.Single()==p,"absent optional recipe");
+  sample.optionalFeatures=new[]{"FutureSurface"};
+  sample.minimumClient="0.1.0";sample.version="1.2.3";
+  var author=CBStyleProfile.Presets[0].Copy();
+  author.overrideGear=true;author.gearStyle=new Vector4(.4f,.2f,.6f,.3f);
+  sample=CBPackageWriter.Merge("Example",new[]{"Portrait"},RoundTrip(),author);
+  var load=RoundTrip();
+  Require(load.minimumClient==BridgeRelease.Version&&load.version=="1.2.3"&&load.sdkVersion==BridgeRelease.Version,"version separation");
+  Require(PackageContract.HigherMinimum("0.9.1","0.9.2")=="0.9.2","author minimum");
+  Require(load.optionalFeatures.SequenceEqual(new[]{"FutureSurface",p})&&load.unavailable.Single()=="FutureSurface","available recipe");
+  Require(load.gearStyle.SequenceEqual(new[]{.4f,.2f,.6f,.3f}),"gear recipe");
+  sample.requiredFeatures=new[]{"Portrait",p};sample.optionalFeatures=Array.Empty<string>();
+  RoundTrip().VerifyFeatures(new[]{"Portrait"});
   Debug.Log("CONTRACT PASS");
  }
  public static void Run(){

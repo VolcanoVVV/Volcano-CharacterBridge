@@ -4,6 +4,7 @@
 CHAPTERS = (
     ('home', '从这里开始', 'README.md', 'human'),
     ('architecture', '模块界限', 'architecture/界限.md', 'human'),
+    ('coupling', '模块耦合审计', 'architecture/耦合审计.md', 'human'),
     ('change', '变更与回退卡', 'architecture/变更卡.md', 'human'),
     ('roles', '制作第一个角色', 'roles/README.md', 'human'),
     ('options', '角色制作卡', 'roles/制作卡.md', 'human'),

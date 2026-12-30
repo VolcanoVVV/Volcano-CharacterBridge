@@ -1,5 +1,7 @@
 # 终末地 Shader 5.0 使用手册
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/%E7%BB%88%E6%9C%AB%E5%9C%B0Shader5.0.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 适用 Unity 2022.3.43f1、Windows D3D11 和二代 CharacterBridge 制作工程。5.0 是本项目的着色版本。它有独立的角色光照和材质模型，画面仍受环境输入、镜头、曝光、遮挡和后期影响。游戏原版的通道定义和画面一致性尚未得到逐项证明。
 
 ## 先选对入口

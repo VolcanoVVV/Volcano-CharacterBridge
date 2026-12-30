@@ -12,10 +12,13 @@ namespace CharacterBridge {
   public double Before,After,Upper,Hem;
   public long FitCycles;
   internal Func<long> ReadCycles {get;set;}
+  internal Func<long> ReadHeap {get;set;}
+  internal long HeapChainStart,HeapChainEnd,HeapPostEnd,HeapUpperEnd;
   public int Nodes,Candidates,Pushes,Sweeps,Pairs,Passes;
   public void Begin(int nodes){
    Nodes=nodes;Setup=Chains=Fit=Panels=Contacts=Arms=Write=0;
    Before=After=Upper=Hem=0;FitCycles=0;
+   HeapChainStart=HeapChainEnd=HeapPostEnd=HeapUpperEnd=0;
    Candidates=Pushes=Sweeps=Pairs=Passes=0;
    mark=Now();
   }
@@ -326,8 +329,8 @@ public sealed class SecondaryMotion {
   if(dead||dt<=0)return;
   trace?.Begin(joints.Length);
   var center=hip.position;
-  var travel=center-lastRoot;
-  bool jump=reset||dt>.12f||(center-lastRoot).sqrMagnitude>.36f;
+  var travel=M.Sub(center,lastRoot);
+  bool jump=reset||dt>.12f||M.Dot(travel,travel)>.36f;
   lastRoot=center;reset=false;
   float frequencyScale=1,dampingScale=1;
 #if CB_CLIENT
@@ -373,7 +376,7 @@ public sealed class SecondaryMotion {
   }
   if(!jump)foreach(var tuning in tunings)tuning.Update(dt,frequencyScale,dampingScale);
   float hairCarry=Mathf.Lerp(.84f,.946f,HairDrag);
-  if(trace!=null)trace.Setup=trace.Lap();
+  if(trace!=null){trace.Setup=trace.Lap();trace.HeapChainStart=trace.ReadHeap?.Invoke()??0;}
   ++generation;
   foreach(var j in joints){
    var t=j.bone;
@@ -429,7 +432,7 @@ public sealed class SecondaryMotion {
    Vector3 drag=default;
    if(locks&&HairDrag>0){
     float amount=j.group==Group.Fringe ? .004f : j.group==Group.Side ? .012f : .024f;
-    drag=M.Mul(Vector3.ProjectOnPlane(slip,target),amount*HairDrag*j.length*M.Unit(j.inertia*2));
+    drag=M.Mul(M.Plane(slip,target),amount*HairDrag*j.length*M.Unit(j.inertia*2));
     drag=M.Limit(drag,j.length*j.limit*.62f);
    }
    var delta=M.Spring(ref j.velocity,j.offset,target,drag,drive,j.inertia,coeff.decay,coeff.c,coeff.d,coeff.s,coeff.k);
@@ -460,23 +463,24 @@ public sealed class SecondaryMotion {
    float cos=locks&&strength>1?Mathf.Cos(limit):j.limitCos;
    var bend=locks?MotionSpace.Bend(target,free,limit,cos):Vector3.RotateTowards(target,free,limit,0);
    j.offset=bend;
-   // Keep Unity's projection. Last-bit differences here feed back into later frames.
-   j.velocity=M.Limit(Vector3.ProjectOnPlane(j.velocity,bend),coeff.k*j.length*limit*1.7f);
-   var mix=Vector3.LerpUnclamped(target,bend,strength);
-   var actual=locks?(strength==1?bend:MotionSpace.Bend(target,mix,limit,cos)):
-    Vector3.RotateTowards(target,mix,limit,0);
+   j.velocity=M.Limit(M.Plane(j.velocity,bend),coeff.k*j.length*limit*1.7f);
+   var actual=bend;
+   if(!locks||strength!=1){
+    var mix=M.Lerp(target,bend,strength);
+    actual=locks?MotionSpace.Bend(target,mix,limit,cos):Vector3.RotateTowards(target,mix,limit,0);
+   }
    var result=M.Compose(locks?MotionSpace.Swing(target,actual):Quaternion.FromToRotation(target,actual),bind);
    if(hasFrame)result=Quaternion.RotateTowards(reference,result,j.cone);
    t.rotation=result;
   }
-  if(trace!=null)trace.Chains=trace.Lap();
+  if(trace!=null){trace.Chains=trace.Lap();trace.HeapChainEnd=trace.ReadHeap?.Invoke()??0;}
   if(FitClothing){
    var cycles=trace?.ReadCycles;
    long startCycles=cycles?.Invoke()??0;
    rig.motion?.AfterSprings(true);
-   if(trace!=null)trace.After=trace.Lap();
+   if(trace!=null){trace.After=trace.Lap();trace.HeapPostEnd=trace.ReadHeap?.Invoke()??0;}
    rig.contact?.Solve(dt,jump,rig.contactDance);
-   if(trace!=null)trace.Upper=trace.Lap();
+   if(trace!=null){trace.Upper=trace.Lap();trace.HeapUpperEnd=trace.ReadHeap?.Invoke()??0;}
    rig.hem?.Fit();
    if(trace!=null){
     trace.Hem=trace.Lap();

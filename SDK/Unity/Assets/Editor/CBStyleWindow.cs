@@ -104,6 +104,17 @@ public sealed class CBStyleWindow:EditorWindow {
   }
   var v=draft.style;
   var game=CBGameShader.Key(v);
+  v.overrideGear=EditorGUILayout.Toggle(new GUIContent("随角色导出装备风格","仅在客户端选择「跟随角色」时生效。旧版继续使用游戏标签。"),v.overrideGear);
+  if(v.overrideGear){
+   EditorGUI.indentLevel++;
+   var style=v.gearStyle;
+   style.x=EditorGUILayout.Slider("明暗分界",style.x,.25f,.75f);
+   style.y=EditorGUILayout.Slider("过渡半宽",style.y,.01f,.3f);
+   style.z=EditorGUILayout.Slider("边缘光倍率",style.z,0,2);
+   style.w=EditorGUILayout.Slider("暗部色度",style.w,0,.5f);
+   v.gearStyle=style;
+   EditorGUI.indentLevel--;
+  }
   if(game!=null)EditorGUILayout.LabelField("独立二代模块",game);
   if(game!=null&&game!="Endfield"){
    EditorGUI.BeginChangeCheck();
@@ -263,6 +274,9 @@ public sealed class CBStyleWindow:EditorWindow {
   if(recipe&&game!=null&&item.part==CBStyleProfile.Part.Face&&!item.packed&&GUILayout.Button("由当前脸部网格生成双侧脸影图"))Run(()=>{
    CBGameMaps.Assign(recipe,draft,slot);ClearPreview();return "已写入草稿。请检查两侧斜光后再保存。";
   });
+  if(item.part==CBStyleProfile.Part.Face&&item.packed&&
+     (item.layout==CBStyleProfile.Layout.FacePair||item.layout==CBStyleProfile.Layout.FaceSDF||item.layout==CBStyleProfile.Layout.FaceSDFReverse)&&
+     GUILayout.Button("左右扫灯与标注检查"))CBFaceSweep.ShowSlot(recipe,draft,slot);
   if(item.packed&&item.layout==CBStyleProfile.Layout.None)EditorGUILayout.HelpBox("未指定解码方式，该贴图不会生效。",MessageType.Warning);
  }
  void Output(){

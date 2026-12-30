@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace CharacterBridge {
 public sealed class DaniyaModule : RoleModule {
+ // Approved E palette. Only the shared visible-light receiver consumes this.
+ public override Vector4 LowLightSkin=>new Vector4{x=.237f,y=.049f,z=.18f,w=.051f};
 #if CB_CLIENT
  public override string LocalParameters {
   get{

@@ -669,6 +669,88 @@ internal static class PreviewStageTests {
                 // weight check alone also passes when every frame renders neutral.
                 var previousFace = bound.Presentation.Face;
                 var manual = new FacePose(liveRig.Skin.sharedMesh, p.art.role?.performance);
+                var detailPose = manual.Instance();
+                Require(detailPose.channels.Select(c=>c.shape).Distinct().Count()==manual.channels.Count,
+                    "Duplicate expression shape");
+                if (p.id == "Perlica") {
+                    var detail = new NativeFace(liveRig.Skin);
+                    var expressionMesh = liveRig.Skin.sharedMesh;
+                    foreach (string key in new[]{"browInL","browCenterDown","noseWrinkle","upperR","wideEyeL",
+                                                 "innerEyeR","squeezeL","liftR","frownL","upperLipUpR","lowerLipDownL"})
+                        Require(detailPose.channels.Exists(c=>c.key==key), "Expression detail missing "+key);
+                    var delta = new Vector3[expressionMesh.vertexCount];
+                    foreach (var c in detailPose.channels) {
+                        string shape = expressionMesh.GetBlendShapeName(c.shape);
+                        Require(!shape.StartsWith("curve_") && !shape.StartsWith("look_"), "Reserved shape "+shape);
+                        expressionMesh.GetBlendShapeFrameVertices(c.shape,0,delta,null,null);
+                        Require(delta.Any(d=>d.sqrMagnitude>1e-14f), "Empty expression "+shape);
+                        float before = liveRig.Skin.GetBlendShapeWeight(c.shape);
+                        liveRig.Skin.SetBlendShapeWeight(c.shape,0);
+                        c.value = .55f;
+                        detail.Apply(detailPose,1);
+                        Require(liveRig.Skin.GetBlendShapeWeight(c.shape)>0, "No expression output "+shape);
+                        detail.Clear();
+                        Require(liveRig.Skin.GetBlendShapeWeight(c.shape)==0, "Expression leaked "+shape);
+                        liveRig.Skin.SetBlendShapeWeight(c.shape,before);
+                        c.value = 0;
+                    }
+                    Debug.Log("EXPRESSION CHANNELS PASS "+p.id+" "+detailPose.channels.Count);
+                    var originalSize = camera.orthographicSize;
+                    var originalPosition = camera.transform.position;
+                    camera.orthographicSize = .147f;
+                    camera.transform.position += Vector3.up * .695f;
+                    // Unity caches the first skinning result for the whole synchronous editor
+                    // frame. Give each snapshot its own renderer with the same frozen bones.
+                    Color32[] PortraitFrame(string caption) {
+                        var s = liveRig.Skin;
+                        var go = new GameObject("Expression snapshot") { layer=s.gameObject.layer };
+                        var snapshot = go.AddComponent<SkinnedMeshRenderer>();
+                        bool hidden = s.forceRenderingOff;
+                        try {
+                            go.transform.SetParent(s.transform,false);
+                            snapshot.sharedMesh = s.sharedMesh;
+                            snapshot.bones = s.bones;
+                            snapshot.rootBone = s.rootBone;
+                            snapshot.localBounds = s.localBounds;
+                            snapshot.sharedMaterials = s.sharedMaterials;
+                            snapshot.updateWhenOffscreen = true;
+                            for (int i=0;i<expressionMesh.blendShapeCount;i++)
+                                snapshot.SetBlendShapeWeight(i,s.GetBlendShapeWeight(i));
+                            stage.Effect.Track(snapshot,null);
+                            stage.Effect.SetPreview(snapshot,true);
+                            s.forceRenderingOff = true;
+                            return Read("Expression-"+caption);
+                        } finally {
+                            s.forceRenderingOff = hidden;
+                            stage.Effect.Untrack(snapshot);
+                            Object.DestroyImmediate(go);
+                        }
+                    }
+                    var neutral = PortraitFrame("neutral");
+                    var faceBake = new Mesh();
+                    liveRig.Skin.BakeMesh(faceBake);
+                    var initialFace = faceBake.vertices;
+                    var available = new HashSet<string>(detailPose.channels.Select(c=>c.key));
+                    FacePose.Examples(available, (key,title,trigger,weights) => {
+                        foreach (var channel in detailPose.channels)
+                            channel.value = weights.TryGetValue(channel.key,out var weight) ? weight : 0;
+                        detailPose.selected = true;
+                        detail.Apply(detailPose,1);
+                        liveRig.Skin.BakeMesh(faceBake);
+                        float peakDelta = faceBake.vertices.Zip(initialFace,(a,b)=>(a-b).magnitude).Max();
+                        var rendered = PortraitFrame(key);
+                        detail.Clear();
+                        int diff = rendered.Zip(neutral,(a,b)=>a.Equals(b)?0:1).Sum();
+                        Debug.Log($"EXPRESSION IMAGE {key} delta={peakDelta} pixels={diff}");
+                        Require(peakDelta>1e-5f && diff>50,"Expression not visible "+key);
+                    });
+                    Object.DestroyImmediate(faceBake);
+                    camera.orthographicSize = originalSize;
+                    camera.transform.position = originalPosition;
+                    bound.Presentation.Face = previousFace;
+                    stage.Restore();
+                    stage.Tick(1f/60);
+                }
                 var mouth = manual.channels.FirstOrDefault(c => c.key == "open");
                 if (mouth != null && p.art.role?.gaze != null) {
                     var neck = liveRig.Skin.bones.First(b => b && b.name == p.art.role.gaze.head);
@@ -751,7 +833,7 @@ internal static class PreviewStageTests {
                     Require(shared && batch.LocalComposite, "Missing shared camera fixture");
                     Require(Portrait.HasLocalResolve, "Missing local resolve in the Edge bundle");
                     string contract = stage.Effect.InstancePaint(skin)[0].GetTag("CBComposite", false, "");
-                    bool canCrop = contract == "PremulRGB" || contract == "PremulRGBA" || contract == "EF30";
+                    bool canCrop = contract == "PremulRGB" || contract == "PremulRGBA" || contract == "PrivatePremulRGBA" || contract == "EF30";
                     if (!canCrop) {
                         // A private pack without a verified stamp must not be reinterpreted.
                         PortraitPlatform.Scissor = false;

@@ -1,5 +1,7 @@
 # CharacterBridge 0.8.68.21 · Lighting 3.0
 
+> **历史参考**　[4.1-legacy 原文](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/Lighting3.md)。此处数据、按钮和验证范围对应当时的构建。5.0 使用[当前 SDK](../README.md)和[制作手册](../../docs/roles/README.md)。
+
 本机 4.1debug 测试版。只更新 CharacterBridge.dll 和席德 seed.bundle。需已有 .20 的公共资源及角色宿主。未改服务器、角色 ID、模型几何、动作、角色配置和存档。旧包继续使用原有光照。
 
 ## 实机对照

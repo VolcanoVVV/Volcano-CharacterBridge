@@ -39,6 +39,8 @@ public sealed class CBStyleProfile : ScriptableObject {
   public bool artInk;
   public CBGameShader.Generation generation;
   public bool faceShadow2,nte3;
+  public bool overrideGear;
+  public Vector4 gearStyle=new Vector4(.49f,.143f,1,.13f);
   public float faceContrast=.205f,faceSoftness=.027f;
   public enum Technique { [UnityEngine.InspectorName("标准")] Standard, [InspectorName("原神")] Genshin, [InspectorName("异环")] NTE }
   [InspectorName("着色模型")] public Technique technique;
@@ -106,5 +108,7 @@ public sealed class CBStyleProfile : ScriptableObject {
   new Look("混合光照/鸣潮",new Vector4(.24f,.03f,.58f,.28f),new Vector4(.31f,54,.107f,.86f),new Vector4(.91f,1.07f,1.01f,.96f),new Color(.70f,.72f,.84f,.41f),.50f){waveFace=true,artInk=true,sceneLight=true,waveTone=new Vector4(.92f,1,.96f,.8f)},
   new Look("混合光照/明日方舟：终末地",new Vector4(.15f,.04f,.48f,.35f),new Vector4(.27f,39,.07f,.50f),new Vector4(.87f,1.10f,1,.86f),new Color(.72f,.76f,.78f,.42f),.78f){sceneLight=true,endfield=true},
   new Look("混合光照/异环",new Vector4(.135f,-.045f,.38f,.46f),new Vector4(.255f,51,.105f,.48f),new Vector4(.978f,1.012f,1.025f,.96f),new Color(.77f,.793f,.924f,.35f),.55f){technique=Look.Technique.NTE,sceneLight=true,artInk=true},
+  new Look("原创/淡彩",new Vector4(.089f,-.036f,.18f,.32f),new Vector4(.166f,33,.053f,.78f),new Vector4(.96f,1.025f,1,.90f),new Color(.77f,.78f,.885f,.46f),.74f){
+   sceneLight=true,artInk=true,overrideGear=true,gearStyle=new Vector4(.46f,.108f,.72f,.16f)},
  };
 }

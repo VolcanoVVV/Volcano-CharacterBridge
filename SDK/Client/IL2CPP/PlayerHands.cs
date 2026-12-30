@@ -152,6 +152,7 @@ namespace CharacterBridge
             bool ValidOwner => Body && (rig.Preview ? view && view.PlayerBody == Body : actor && actor.PlayerBody == Body);
             bool External => rig.Preview || actor && (!actor.IsYourPlayer || PlayerRoster.ExternalView(actor.PointOfView, owner.Views) || owner.stage?.Showing(actor) == true);
             Transform reportedItem;
+            Transform emitterOwner;
             EPointOfView reportedView;
             HoldMotion reportedMotion;
 
@@ -178,7 +179,7 @@ namespace CharacterBridge
 
             void PlayerPose(float dt)
             {
-                if (owner.Dancing(rig))
+                if (!HandsOnly && owner.Dancing(rig))
                 {
                     // Body clips own the arms. Do not carry a weapon anchor or
                     // a walking cycle across the transition back to locomotion.
@@ -192,6 +193,7 @@ namespace CharacterBridge
                 var nextController = actor.HandsController;
                 if (controller != nextController)
                 {
+                    emitterOwner = null;
                     // A pooled controller can change from firearm to melee,
                     // grenade or treatment without a body rebuild. Never let
                     // the previous firearm operation motion cross that handoff.
@@ -214,6 +216,12 @@ namespace CharacterBridge
                         var motion = ResolveMotion(actor, controller, out var site);
                         var gun = controller.TryCast<Gun>();
                         bool resize = gun != null;
+                        if (resize && item != emitterOwner)
+                        {
+                            emitterOwner = item;
+                            try { ActorShadows.TrackEmitters(item); }
+                            catch (System.Exception e) { owner.log("Light discovery deferred to scene cache: "+e.Message); }
+                        }
                         weaponType = resize ? PreviewGrip.WeaponType(gun.Item,
                             PlayerModelLoader.TWO_HANDED_FIREARM,
                             PlayerModelLoader.ONE_HANDED_FIREARM,
@@ -223,10 +231,10 @@ namespace CharacterBridge
                         if (left && motion == HoldMotion.Firearm) motion = HoldMotion.Interact;
                         bool reaching = (motion is HoldMotion.Melee or HoldMotion.Throwable or HoldMotion.Device or HoldMotion.QuickUse) &&
                          (left || Reaching(actor));
-                        int detail = !actor.IsYourPlayer && owner.Rendering.Cull && !rig.Skin.isVisible ? 2 : (int)rig.Detail;
+                        int detail = !HandsOnly && !actor.IsYourPlayer && owner.Rendering.Cull && !rig.Skin.isVisible ? 2 : (int)rig.Detail;
                         float scale = resize && rig.ArmRatio < 1 ? owner.gunScale.Value : 0;
-                        if (motion == HoldMotion.Firearm && actor.IsYourPlayer &&
-                            actor.PointOfView == EPointOfView.ThirdPerson &&
+                        if (motion == HoldMotion.Firearm &&
+                            (HandsOnly || actor.IsYourPlayer && actor.PointOfView == EPointOfView.ThirdPerson) &&
                             (Paired(item, actor._ikTargets, out var a, out var b) ||
                              Paired(item, actor._gripReferences, out a, out b)))
                             rig.UpdateFirearm(item, a, b, height, scale, values.hands, dt, detail, owner.Rendering.Contacts);
@@ -261,12 +269,12 @@ namespace CharacterBridge
                 var grenade = controller.TryCast<Player.BaseGrenadeHandsController>();
                 if (grenade && !InHand(grenade)) return;
                 if (!HeldGrip.Apply(offset, camera, rig, held, heldParent, HandVisual(controller))) return;
-                if (actor.IsYourPlayer && (reportedItem != held || reportedView != actor.PointOfView || reportedMotion != rig.CurrentHold))
+                if ((HandsOnly || actor.IsYourPlayer) && (reportedItem != held || reportedView != actor.PointOfView || reportedMotion != rig.CurrentHold))
                 {
                     reportedItem = held;
                     reportedView = actor.PointOfView;
                     reportedMotion = rig.CurrentHold;
-                    owner.log($"Player grip {rig.P.id} view={reportedView} motion={reportedMotion} camera={camera.name} scale={Mathf.Lerp(1, rig.ItemScale, rig.P.ik):F3} sockets={rig.HasWeaponTargets} supportMm={rig.LeftContact.after*1000:F2} reachMm={rig.MaxUnreachable*1000:F2}");
+                    owner.log($"{(HandsOnly?"AI":"Player")} grip {rig.P.id} view={reportedView} motion={reportedMotion} camera={camera.name} scale={Mathf.Lerp(1, rig.ItemScale, rig.P.ik):F3} sockets={rig.HasWeaponTargets} supportMm={rig.LeftContact.after*1000:F2} reachMm={rig.MaxUnreachable*1000:F2}");
                 }
                 if (rig.CurrentHold == HoldMotion.Reload && controller.TryCast<Gun>() is { } gun && MagInHand(gun))
                     magazine.Apply(camera, held, rig);
