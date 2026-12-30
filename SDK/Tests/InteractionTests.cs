@@ -591,6 +591,31 @@ public static class InteractionTests {
    Object.DestroyImmediate(baked);
   }
  }
+ // Derive the automatic fit independently from the two original skins.
+ // A large model can be at its native size already. In that case increasing
+ // the correction must leave the baked surface exactly where it was.
+ static float ExpectedHandScale(Profile p,SkinnedMeshRenderer avatar,Transform[] bones,Mesh original){
+  Dictionary<string,Vector3> Landmarks(Transform[] joints,Mesh mesh){
+   var binds=mesh.bindposes;
+   var points=new Dictionary<string,Vector3>();
+   for(int k=0;k<joints.Length;k++)points[joints[k].name]=binds[k].inverse.GetColumn(3);
+   return points;
+  }
+  var model=Landmarks(avatar.bones,avatar.sharedMesh);
+  var native=Landmarks(bones,original);
+  var remap=p.joints.ToDictionary(x=>x.driver,x=>x.source);
+  float factor=0;
+  foreach(string side in new[]{"Base HumanL","Base HumanR"}){
+   float Ratio(string from,string to){
+    string a=side+from,b=side+to;
+    return Vector3.Distance(native[a],native[b])/(p.scale*Vector3.Distance(model[remap[a]],model[remap[b]]));
+   }
+   float palm=2*Ratio("Digit21","Digit51");
+   for(int finger=2;finger<=5;finger++)palm+=Ratio("Palm","Digit"+finger+"1");
+   factor+=.5f*(.46f*Ratio("Forearm1","Palm")+.54f*palm/6);
+  }
+  return Mathf.Clamp(1+(factor-1)*ArmSize.MaxStrength,1,1.6f);
+ }
  static void CheckHandBindings(Profile p,GameObject prefab,string dir,AssetBundle pack,RigAssets assets,Shader shader){
   var file=Path.GetFullPath(Path.Combine(dir,"volcano_"+p.id.ToLowerInvariant(),"hands.bundle"));
   var bundle=AssetBundle.LoadFromFile(file);
@@ -697,7 +722,16 @@ public static class InteractionTests {
      scene.After(camera);
      Check(submitted==1&&scene.Effect.LastDraws==1&&scene.Effect.LastHosts==1,"FP draw count");
      Check(scene.Effect.ReadWork(camera,out var bytesUsed,out var pixels)&&bytesUsed>0&&pixels>0,"FP empty commands");
-     if(p.id=="Daniya"||p.id=="Perlica")CheckFingerSurface(p,host,bones,mesh,sceneArm);
+     bool authored=shape>=0;
+     float expectedScale=0;
+     // The optimized pilot can reconstruct PMX_Rest on its private mesh.
+     // Its automatic fit also accounts for arm reach, unlike authored rest.
+     if(authored||p.id=="Daniya"||p.id=="Perlica"||sceneArm.Driver is FirstPersonHands.Binding){
+      Check(sceneArm.Driver is FirstPersonHands.Binding&&live.GetBlendShapeIndex("PMX_Rest")>=0,
+            p.id+" missing dual hand binding");
+      CheckFingerSurface(p,host,bones,mesh,sceneArm);
+      if(authored)expectedScale=ExpectedHandScale(p,avatar,bones,mesh);
+     }
      scene.ArmStrength=0;scene.Tick(1f/60);
      var baked=new Mesh();
      try{
@@ -717,7 +751,11 @@ public static class InteractionTests {
       }
       scene.ArmStrength=ArmSize.MaxStrength;scene.Tick(1f/60);
       var movement=Drift();
-      Check(host.sharedMesh==live&&movement>.0001f,"FP strength did not move skin "+movement);
+      Check(host.sharedMesh==live,"FP strength replaced the live hand mesh");
+      if(authored)Check(Mathf.Abs(expectedScale-sceneArm.Scale)<.00001f,
+       $"FP scale mismatch {p.id} expected={expectedScale} actual={sceneArm.Scale}");
+      if(authored&&expectedScale==1)Check(movement<.00001f,"FP full-size hand drift "+movement);
+      else Check(movement>.0001f,"FP strength did not move skin "+movement);
       scene.ArmStrength=0;scene.Tick(1f/60);
       var reset=Drift();
       Check(reset<.00001f,"FP reset drift "+reset);

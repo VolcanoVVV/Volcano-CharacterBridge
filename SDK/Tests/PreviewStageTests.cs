@@ -567,9 +567,13 @@ internal static class PreviewStageTests {
                 Controls(p, stage);
                 Require(bound != null && (p.art.role?.performance == null || bound.Performance != null), "Missing PMX player");
                 if (p.secondary?.Length > 0) Require(bound.Secondary != null, "Missing secondary motion");
-                if (RoleModule.Find(p.id) != null) {
+                if (RoleModule.Find(p.id) is RoleModule module) {
                     var actor = stage.Snapshots().Single().rig;
-                    Require(actor.motion != null, "Local solver missing for " + p.id);
+                    // A configuration-only provider uses the SDK motion
+                    // system. Only a custom solver owns a RoleMotion here.
+                    var factory = module.GetType().GetMethod(nameof(RoleModule.CreateMotion));
+                    Require(factory != null && (actor.motion != null) == (factory.DeclaringType != typeof(RoleModule)),
+                        "Local solver ownership mismatch for " + p.id);
                     if (p.id == "Perlica")
                         foreach (string key in new[] { "CB_Shoulder_L", "CB_Shoulder_R", "CB_Collar_L", "CB_Collar_R" })
                             Require(actor.Skin.sharedMesh.GetBlendShapeIndex(key) >= 0 &&
