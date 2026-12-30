@@ -23,8 +23,8 @@ public sealed class LuxierModule:RoleModule {
  {""id"":""beltGap"",""group"":""腰挂"",""name"":""腰挂碰撞补偿"",""description"":""调节抬腿和弯腰时挂饰沿短裤外侧的避让量。"",""min"":0,""max"":1.3,""value"":1,""percent"":true}]}";
  public override void SetParameter(string key,float value){
   if(float.IsNaN(value)||float.IsInfinity(value))return;
-  if(key=="beltSwing")bounce=Mathf.Clamp(value,0,1.6f);
-  if(key=="beltGap")clearance=Mathf.Clamp(value,0,1.3f);
+  if(key=="beltSwing")bounce=System.Math.Clamp(value,0,1.6f);
+  if(key=="beltGap")clearance=System.Math.Clamp(value,0,1.3f);
  }
  public override RoleMotion CreateMotion(Rig rig,Dictionary<string,Transform> map){
   if(rig.Skin.sharedMesh.vertexCount!=90394||!map.ContainsKey("pmx_b290")||!LuxFringe.Supports(map))return null;

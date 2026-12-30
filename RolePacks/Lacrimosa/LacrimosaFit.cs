@@ -18,7 +18,9 @@ namespace LocalRoles {
  public sealed class LacrimosaFit:RoleModule {
   float amount=1;
   public override string LocalParameters=>@"{""version"":1,""controls"":[{""id"":""cuffSpace"",""group"":""衣装"",""name"":""垂手避让裙摆"",""description"":""双臂自然下垂时给宽袖留出空间，0 关闭，1 使用推荐值。"",""min"":0,""max"":1.12,""value"":1}]}";
-  public override void SetParameter(string key,float value){if(key=="cuffSpace")amount=Mathf.Clamp(value,0,1.12f);}
+  public override void SetParameter(string key,float value){
+   if(key=="cuffSpace"&&!float.IsNaN(value)&&!float.IsInfinity(value))amount=System.Math.Clamp(value,0,1.12f);
+  }
   public override void Tune(MotionNode node,JointSettings joint){
    if(node.bone=="Bn_m_callor_001")joint.Tune(4.6f,.72f,7f,.38f);
   }
