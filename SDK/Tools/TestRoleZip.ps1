@@ -2,6 +2,10 @@
 param([Parameter(Mandatory)][Alias('压缩包')][string]$Archive,[Parameter(Mandatory)][ValidatePattern('^[A-Za-z][A-Za-z0-9]{1,29}$')][Alias('角色')][string]$Id,[switch]$DataOnly)
 $ErrorActionPreference='Stop'
 $root="SPT_Runtime/user/mods/CharacterBridge.Server/Roles/$Id/"
+$stem=$Id.ToLowerInvariant()
+$portrait="BepInEx/plugins/CharacterBridge/Portraits/volcano_$stem/"
+$photos=@('head.png','top.png','bottom.png')
+$cards=@{}
 $extensions=Get-Content -LiteralPath "$PSScriptRoot/RoleExtensions.txt"
 if($Id -in $extensions -and $Id -cnotin $extensions){throw "角色 ID 大小写错误 $Id"}
 $expected=@{}
@@ -19,6 +23,14 @@ try{
  foreach($item in $zip.Entries){
   $p=$item.FullName
   if(!$set.Add($p) -or $p -match '\\|:|(^|/)\.\.?(/|$)|//|[ .](/|$)|[\x00-\x1f]'){throw "角色压缩包条目无效 $p"}
+  if($p.StartsWith($portrait,[StringComparison]::Ordinal)){
+   $name=$p.Substring($portrait.Length)
+   if($name -cnotin ($photos+'cards.txt') -or $item.Length -le 0 -or $item.Length -gt 2097152){
+    throw "无效的缩略图条目 $p"
+   }
+   $cards.Add($name,$item)
+   continue
+  }
   if($p -cin $expected.Keys){
    if($DataOnly){$expected.Remove($p);continue}
    $trusted=Get-Item -LiteralPath $expected[$p] -ErrorAction Stop
@@ -39,6 +51,33 @@ try{
  if($expected.Count -and !($DataOnly -and $expected.Count -eq 2)){throw "缺少对应角色扩展或许可 $($expected.Keys -join ', ')"}
  foreach($rel in @('bundles.json',('bundles/characterbridge/'+$Id.ToLowerInvariant()+'.bundle'),'CharacterBridge.Server.json')){
   if(!$set.Contains($root+$rel)){throw "缺少 $rel"}
+ }
+ if($cards.Count){
+  if($cards.Count -ne 4 -or $cards['cards.txt'].Length -gt 512){throw "角色缩略图不完整 $Id"}
+  $reader=[IO.StreamReader]::new($cards['cards.txt'].Open(),[Text.Encoding]::ASCII,$false)
+  try{$rows=$reader.ReadToEnd().TrimEnd([char]10).Split([char]10)}finally{$reader.Dispose()}
+  if($rows.Count -ne 4 -or $rows[0] -cnotmatch "^CB1 $stem [0-9A-F]{8}$"){throw "角色缩略图清单不匹配 $Id"}
+  $model=$zip.GetEntry($root+"bundles/characterbridge/$stem.bundle")
+  if($model.PSObject.Properties['Crc32'] -and $rows[0] -cne ('CB1 {0} {1:X8}' -f $stem,$model.Crc32)){
+   throw "缩略图与模型版本不符 $Id"
+  }
+  $n=0
+  foreach($name in $photos){
+   $stream=$cards[$name].Open()
+   try{
+    $buffer=[IO.MemoryStream]::new()
+    try{
+     $stream.CopyTo($buffer)
+     $buffer.Position=0
+     $actual=(Get-FileHash -InputStream $buffer -Algorithm SHA256).Hash
+     $signature=[BitConverter]::ToString($buffer.ToArray(),0,29).Replace('-','')
+    }finally{$buffer.Dispose()}
+   }finally{$stream.Dispose()}
+   $n++
+   if($rows[$n] -cne "$actual  $name" -or $signature -cne '89504E470D0A1A0A0000000D4948445200000200000002000806000000'){
+    throw "角色缩略图损坏 $Id/$name"
+   }
+  }
  }
  if(!$set.Contains('CharacterBridge-Licenses/SHA256SUMS.txt')){throw '缺少第三方声明'}
  function Read-BridgeEntry([string]$Name){

@@ -35,13 +35,18 @@ foreach ($id in $Roles) {
     & "$PSScriptRoot/TestRoleZip.ps1" -Archive $archive -Id $id -DataOnly
     # Never import old BepInEx plugins or an executable from a data package.
     $prefix = "SPT_Runtime/user/mods/CharacterBridge.Server/Roles/$id/"
+    $portrait = "BepInEx/plugins/CharacterBridge/Portraits/volcano_$($id.ToLowerInvariant())/"
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
     try {
         foreach ($entry in $zip.Entries) {
-            if (!$entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
-            if ($entry.Name -cnotmatch '\.(json|bundle)$') { continue }
+            if ($entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal) -and $entry.Name -cmatch '\.(json|bundle)$') {
+                $base = $prefix
+            } elseif ($entry.FullName.StartsWith($portrait, [StringComparison]::Ordinal) -and
+                      $entry.Name -cin 'cards.txt','head.png','top.png','bottom.png') {
+                $base = $portrait
+            } else { continue }
             $path = [IO.Path]::GetFullPath((Join-Path $fixture $entry.FullName))
-            $limit = [IO.Path]::GetFullPath((Join-Path $fixture $prefix))
+            $limit = [IO.Path]::GetFullPath((Join-Path $fixture $base))
             if (!$path.StartsWith($limit, [StringComparison]::Ordinal)) { throw 'Invalid role path' }
             [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$path,$false)

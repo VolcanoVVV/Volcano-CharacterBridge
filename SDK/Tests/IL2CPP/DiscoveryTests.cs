@@ -25,9 +25,16 @@ static class DiscoveryTests
         var plugin = Path.Combine(game, "BepInEx/plugins/CharacterBridge");
         if (Directory.Exists(Path.Combine(plugin, "Portraits")))
         {
+            int checkedRoles = 0;
             foreach (var (key, row) in found)
+            {
+                string stem = Path.GetFileNameWithoutExtension(key);
+                if (!Directory.Exists(Path.Combine(plugin, "Portraits", "volcano_" + stem))) continue;
                 PreviewCardTests.Installed(plugin, key, row.File.Crc);
-            Console.WriteLine($"PASS preview cards {found.Count} roles {3 * found.Count} sprites");
+                ++checkedRoles;
+            }
+            Check(checkedRoles == Directory.GetDirectories(Path.Combine(plugin, "Portraits")).Length, "unexpected card folder");
+            Console.WriteLine($"PASS preview cards {checkedRoles} roles {3 * checkedRoles} sprites");
         }
 
         var key1 = found.Keys.First();
