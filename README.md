@@ -1,5 +1,7 @@
 # Volcano-CharacterBridge
 
+**5.0 开发入口**　[开发手册](docs/README.md) · [离线书](docs/index.html) · [模块界限](docs/architecture/界限.md) · [制作角色](docs/roles/README.md) · [AI 执行书](docs/AI.md)
+
 **第一作者 / Lead author**　[VolcanoVVV](https://github.com/VolcanoVVV)　·　**开发版**　0.9.0 P5 Workshop　·　**目标环境**　SPT 5.0.0 / EFT 1.3.5.48982
 
 当前 main 为 SPT 5.0 IL2CPP 开发主线，包含角色工坊、战局姿态与口型、可选舞蹈以及 [SDK 角色映射与质量检查](SDK/README.md)。Unity 6000.5.7f1 已验证客户端资源构建及佩丽卡、达妮娅的独立回读。[构建与验证](VERIFY.md) · [移植计划](MIGRATION-5.0.md)

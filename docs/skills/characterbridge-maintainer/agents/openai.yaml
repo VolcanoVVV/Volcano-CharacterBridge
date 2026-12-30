@@ -1,0 +1,4 @@
+interface:
+  display_name: "CharacterBridge 维护定位"
+  short_description: "为 5.0 的功能与缺陷定位责任模块，检查可拆卸边界与回归风险"
+  default_prompt: "使用 $characterbridge-maintainer 按复现证据定位 CharacterBridge 的改动入口和最小回归范围。"

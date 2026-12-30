@@ -1,0 +1,4 @@
+interface:
+  display_name: "CharacterBridge 角色制作"
+  short_description: "为 MMD、自制模型或旧角色选择制作路线，先确认可选表现再验证角色包"
+  default_prompt: "使用 $characterbridge-role-author 盘点角色输入，先向我确认可选表现，再规划从模型到 SPT 5.0 的制作与验收。"

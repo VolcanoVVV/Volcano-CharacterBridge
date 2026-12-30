@@ -1,0 +1,4 @@
+interface:
+  display_name: "CharacterBridge 画风开发"
+  short_description: "分清通用光照、游戏画风与角色配方，验证场景和肖像渲染隔离"
+  default_prompt: "使用 $characterbridge-shader-author 帮我设计一套游戏专属画风，并证明不会改变其他角色。"

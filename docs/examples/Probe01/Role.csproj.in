@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <AssemblyName>LocalRole.Probe01</AssemblyName>
+  </PropertyGroup>
+  <Import Project="../Role.props" />
+</Project>

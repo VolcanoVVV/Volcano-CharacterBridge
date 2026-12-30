@@ -1,0 +1,4 @@
+interface:
+  display_name: "CharacterBridge 交付审查"
+  short_description: "核对 5.0 角色、客户端与 SDK 的交付证据、缺项和回退条件"
+  default_prompt: "使用 $characterbridge-release-audit 只读核对当前 5.0 交付物，区分已验证范围和未测风险。"
