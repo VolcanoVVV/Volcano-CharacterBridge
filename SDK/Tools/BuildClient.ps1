@@ -21,26 +21,17 @@ if ($FikaDll) {
     throw 'The P5 workshop preview does not yet include Fika.'
 }
 if (!$GameDir -or !(Test-Path -LiteralPath $GameDir -PathType Container)) {
-    throw 'Pass -GameDir or set CB_GAME to the SPT 5.0.0 game root.'
+    throw 'Pass -GameDir or set CB_GAME to the SPT 5.0.x game root.'
 }
 $GameDir = (Resolve-Path -LiteralPath $GameDir).Path
 
 # Validate the player before running the editor or using cached resources.
-$required = [ordered]@{
-    'EscapeFromTarkov.exe' = '^1\.3\.5\.48982$'
-    'UnityPlayer.dll' = '^6000\.5\.7f1(?: |$)'
-    'BepInEx/core/BepInEx.Unity.IL2CPP.dll' = '^6\.'
-    'BepInEx/plugins/sptushonka/SPTushonka.Custom.dll' = '^5\.0\.0(?:\+|$)'
-    'BepInEx/plugins/sptushonka/SPTushonka.Common.dll' = '^5\.0\.0(?:\+|$)'
-    'BepInEx/plugins/sptushonka/SPTushonka.Reflection.dll' = '^5\.0\.0(?:\+|$)'
-}
-foreach ($name in $required.Keys) {
-    $item = Get-Item -LiteralPath (Join-Path $GameDir $name)
-    $actual = if ($name -eq 'EscapeFromTarkov.exe') { $item.VersionInfo.FileVersion } else { $item.VersionInfo.ProductVersion }
-    if ($actual -notmatch $required[$name]) { throw "Unsupported SPT 5.0.0 input: $name ($actual)" }
-}
-if (!(Test-Path -LiteralPath "$GameDir/BepInEx/interop/Assembly-CSharp.dll" -PathType Leaf)) {
-    throw 'Missing IL2CPP interop. Launch this SPT build once to generate its references.'
+. "$PSScriptRoot/SptCompatibility.ps1"
+$spt = Get-CbSptInstallation -GameDir $GameDir -Client -Server:(!$CoreOnly)
+Write-Host "SPT reference release $spt"
+Assert-CbSptPlayer -GameDir $GameDir
+if ($spt -ne '5.0.0') {
+    Write-Host "Compiled against $spt. To ship for all 5.0.x patches, build against 5.0.0 and test that exact ZIP against each runtime."
 }
 
 . "$PSScriptRoot/WorkspaceCleanup.ps1"
@@ -118,8 +109,6 @@ foreach ($name in 'CharacterBridge.dll','CharacterBridge.API.dll') {
     Copy-Item -LiteralPath "$bin/$name" -Destination "$stage/$plugins/$name"
 }
 if (!$CoreOnly) {
-    $server = Get-Item -LiteralPath "$GameDir/SPT_Runtime/SPTarkov.Server.Core.dll"
-    if ($server.VersionInfo.ProductVersion -notmatch '^5\.0\.0-RELEASE(\+|$)') { throw 'Expected SPT 5.0.0 RELEASE' }
     & dotnet build "$sdk/SharedServer/CharacterBridge.Server.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$GameDir"
     if ($LASTEXITCODE) { throw 'Shared server compilation failed' }
     if ($WithDance) { & "$PSScriptRoot/TestActionModules.ps1" -GameDir $GameDir -UseBuiltClient }

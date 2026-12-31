@@ -13,7 +13,9 @@ param(
 $ErrorActionPreference = 'Stop'
 if (!$GameDir) { throw 'Specify -GameDir or set CB_GAME.' }
 $version = (Get-Content "$PSScriptRoot/../VERSION" -Raw).Trim()
-$stage = if ((Split-Path -Leaf $Archive) -like '*-IL2CPP-P1-*') { 'P1' } else { 'P2' }
+. "$PSScriptRoot/SptCompatibility.ps1"
+$spt = Get-CbSptInstallation -GameDir $GameDir -Client
+$stage = if ((Split-Path -Leaf $Archive) -match '-IL2CPP-(P[12])-') { $Matches[1] } else { 'P5' }
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Archive).Path)
 try {
     foreach ($name in 'CharacterBridge.dll','CharacterBridge.API.dll') {
@@ -40,16 +42,20 @@ for ($i = $lines.Count - 1; $i -ge 0; $i--) {
 if ($start -lt 0) { throw 'No EFT preloader session found' }
 $current = $lines[$start..($lines.Count - 1)]
 if ($current -match '^\[(Error|Fatal)\b.*CharacterBridge') { throw 'CharacterBridge error in current log' }
-$markers = @('Running under Unity 6000.5.7f1', 'Loading [SPTushonka Custom 5.0.0]',
-             "Loading [Volcano-CharacterBridge $version]", "CharacterBridge $version IL2CPP $stage loaded.",
+$loaded = if ($stage -eq 'P5') { "CharacterBridge $version IL2CPP loaded. P5 workshop preview." }
+          else { "CharacterBridge $version IL2CPP $stage loaded." }
+$markers = @('Running under Unity 6000.5.7f1', "Loading [SPTushonka Custom $spt]",
+             "Loading [Volcano-CharacterBridge $version]", $loaded,
              'CharacterBridge LateUpdate active')
-if ($RequireSample) { $markers += "$stage LateUpdate n=600 " }
+# The idle sampler retains its original P2 label in the workshop.
+$sample = if ($stage -eq 'P1') { 'P1 LateUpdate n=600 ' } else { 'P2 LateUpdate n=600 ' }
+if ($RequireSample) { $markers += $sample }
 $position = -1
 foreach ($marker in $markers) {
     $hits = @($current | Select-String -SimpleMatch -CaseSensitive $marker)
     if (!$hits.Count -or $hits[0].LineNumber -le $position) { throw "Missing or out-of-order marker: $marker" }
-    if ($marker.StartsWith("CharacterBridge $version ") -and $hits.Count -ne 1) { throw 'Duplicate initialization' }
+    if ($marker -ne $sample -and $hits.Count -ne 1) { throw "Duplicate startup marker: $marker" }
     $position = $hits[0].LineNumber
 }
-Write-Host "$stage runtime PASS $version | DLL hashes, loader order, LateUpdate"
-if ($RequireSample) { Write-Host ($hits[-1].Line.Substring($hits[-1].Line.IndexOf("$stage LateUpdate"))) }
+Write-Host "$stage runtime PASS $version | SPT $spt, DLL hashes, loader order, LateUpdate"
+if ($RequireSample) { Write-Host ($hits[-1].Line.Substring($hits[-1].Line.IndexOf($sample))) }

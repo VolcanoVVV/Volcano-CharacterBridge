@@ -1,4 +1,4 @@
-# Volcano-CharacterBridge 开发套件 · 0.9.0 · SPT 5.0.0 IL2CPP
+# Volcano-CharacterBridge 开发套件 · 0.9.0 · SPT 5.0.x IL2CPP
 
 使用 **Unity 6000.5.7f1**、PowerShell 7 和 .NET 10 SDK。请从[仓库首页](../README.md)设置 `CB_GAME` 与 `CB_UNITY`。历史工程和对应工具保留在 [4.1-legacy](https://github.com/VolcanoVVV/Volcano-CharacterBridge/tree/4.1-legacy/SDK)。请保留原 Unity 工程输入，升级时另建副本。
 

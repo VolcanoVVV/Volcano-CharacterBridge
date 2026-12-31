@@ -2,7 +2,7 @@
 
 [客户端与服务端](../../docs/runtime/README.md) · [UEAnim 制作](../Tools/UEAnim/README.md) · [离线与实机验收](../../docs/qa/README.md)
 
-适用 SPT 5.0.0 正式版、Unity 6000.5.7f1、CharacterBridge.Server **2.1.0** 和同版 Core、Dance。当前覆盖单机。4.1.6 的 Fika 与跟跳说明保存在[历史分支](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/Dance.md)。
+适用 SPT 5.0.x 正式版、Unity 6000.5.7f1、CharacterBridge.Server **2.1.0** 和同版 Core、Dance。当前覆盖单机。4.1.6 的 Fika 与跟跳说明保存在[历史分支](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Docs/Dance.md)。
 
 ## 玩家装一支舞
 

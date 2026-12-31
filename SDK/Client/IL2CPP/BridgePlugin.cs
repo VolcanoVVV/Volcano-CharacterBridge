@@ -8,7 +8,8 @@ using UnityEngine;
 namespace CharacterBridge;
 
 [BepInPlugin(Id, "Volcano-CharacterBridge", BridgeRelease.Version)]
-[BepInDependency("com.sptushonka.custom", "5.0.0")]
+// BepInXDX parses a bare version as equality. Accept stable patches only.
+[BepInDependency("com.sptushonka.custom", "~5.0.0")]
 [BepInProcess("EscapeFromTarkov.exe")]
 public sealed class BridgePlugin : BasePlugin
 {

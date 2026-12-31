@@ -15,7 +15,7 @@
     <Reference Include="@(BridgeReference)" Private="false" />
   </ItemGroup>
   <Target Name="CheckBridgeReferences" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="'$(GameDir)' == ''" Text="Pass -p:GameDir or set CB_GAME to the SPT 5.0.0 root." />
+    <Error Condition="'$(GameDir)' == ''" Text="Pass -p:GameDir or set CB_GAME to the SPT 5.0.x root." />
     <Error Condition="!Exists('%(BridgeReference.FullPath)')" Text="Missing IL2CPP reference %(BridgeReference.FullPath). Check the SPT 5.0 installation and generated interop assemblies." />
   </Target>
 </Project>

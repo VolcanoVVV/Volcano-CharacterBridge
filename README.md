@@ -2,7 +2,7 @@
 
 **5.0 开发入口**　[开发手册](docs/README.md) · [离线书](docs/index.html) · [模块界限](docs/architecture/界限.md) · [制作角色](docs/roles/README.md) · [AI 执行书](docs/AI.md)
 
-**第一作者 / Lead author**　[VolcanoVVV](https://github.com/VolcanoVVV)　·　**开发版**　0.9.0 P5 Workshop　·　**目标环境**　SPT 5.0.0 / EFT 1.3.5.48982
+**第一作者 / Lead author**　[VolcanoVVV](https://github.com/VolcanoVVV)　·　**开发版**　0.9.0 P5 Workshop　·　**目标环境**　SPT 5.0.x / EFT 1.3.5.48982
 
 CharacterBridge 将 SPT 的原生动作映射到独立的角色展示骨架，支持菜单 Portrait、战局受光、工坊、表情和可选舞蹈。这里发布开发源码，模型与游戏资源自行准备。维护 SPT 4.1.6 时请切换到 [4.1-legacy](https://github.com/VolcanoVVV/Volcano-CharacterBridge/tree/4.1-legacy)，该分支保留对应代码、文档和构建方法。
 
@@ -19,9 +19,15 @@ CharacterBridge 将 SPT 的原生动作映射到独立的角色展示骨架，�
 
 开发时打开 [CharacterBridge.slnx](CharacterBridge.slnx)。`Client` 包含 Core、API、Dance 和 `Roles/<ID>`，`Server` 包含共享服务端和动作工具入口。解决方案可用于源码导航与托管编译。安装包还需要 Unity 资源和组件检查，请用下方脚本生成。
 
+## 5.0.x 补丁兼容
+
+客户端和共享服务端都声明接受 `~5.0.0`，目标为 5.0 系列正式补丁。已对照 5.0.0 和 5.0.1。4.1、预览版和 5.1 不在范围内。EFT、Unity 或 interop 接口变化仍需重新验证。
+
+面向多个补丁发布时用 **5.0.0** 的引用构建，再把同一个合包交给目标版本检查。若只在自己的 5.0.1 上开发，可直接引用 5.0.1。该产物可能要求较新的程序集。旧插件若提示 `com.sptushonka.custom 5.0.0` 依赖不匹配，退出游戏，备份并更新成套 Core 与 API，检查是否有重复插件。不要修改 SPT 的程序集或版本号。详见[跨补丁验证](docs/qa/README.md#跨补丁验证)。
+
 ## 从源码构建
 
-使用 Windows x64、PowerShell 7、.NET 10 SDK 和 Unity **6000.5.7f1**。`CB_GAME` 指向已初始化 BepInEx 及 IL2CPP interop 的 SPT 5.0.0 正式版根目录，`CB_UNITY` 指向该版本的 Unity.exe。制作角色另需 Blender，见[角色制作环境](docs/roles/README.md)。先审查信任的源码，再在干净检出根目录运行。
+使用 Windows x64、PowerShell 7、.NET 10 SDK 和 Unity **6000.5.7f1**。`CB_GAME` 指向已初始化 BepInEx 及 IL2CPP interop 的 SPT 5.0.x 正式版根目录，`CB_UNITY` 指向该版本的 Unity.exe。制作角色另需 Blender，见[角色制作环境](docs/roles/README.md)。先审查信任的源码，再在干净检出根目录运行。
 
 ```powershell
 ./Build.ps1 -WithDance -WithRoles

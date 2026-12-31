@@ -299,7 +299,7 @@ def gui(paths,smoke=False):
     from datetime import datetime
     import threading,queue
     root=tk.Tk()
-    root.title('CharacterBridge   /   动作包制作器     ·     SPT 5.0.0')
+    root.title('CharacterBridge   /   动作包制作器     ·     SPT 5.0.x')
     if smoke: root.withdraw()
     root.minsize(870,620)
     root.geometry('980x675')

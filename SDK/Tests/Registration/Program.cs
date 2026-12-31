@@ -28,6 +28,7 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
     string path = Path.Combine(name.Name == "CharacterBridge.Server" ? mod : runtime, name.Name + ".dll");
     return File.Exists(path) ? context.LoadFromAssemblyPath(path) : null;
 };
+CheckRegistration.CheckVersions();
 if (args.Length == 3 && args[2] == "--actions")
     await ActionRegistrationTests.Run(mod);
 else
@@ -35,6 +36,17 @@ else
 
 static class CheckRegistration
 {
+    internal static void CheckVersions()
+    {
+        var range = new CharacterBridge.Server.Metadata().SptVersion;
+        var runtime = typeof(BundleLoader).Assembly.GetName().Version!.ToString(3);
+        foreach (string version in new[] { runtime, "5.0.0", "5.0.1", "5.0.27" })
+            Check(range.IsSatisfied(version), $"Missing server patch {version}");
+        foreach (string version in new[] { "4.1.7", "5.0.0-pre.1", "5.0.2-beta.1", "5.1.0", "6.0.0" })
+            Check(!range.IsSatisfied(version), $"Unexpected server patch {version}");
+        Console.WriteLine($"SPT SERVER RANGE PASS {range} | runtime {runtime}");
+    }
+
     static void Check(bool condition, string what)
     {
         if (!condition) throw new InvalidOperationException(what);

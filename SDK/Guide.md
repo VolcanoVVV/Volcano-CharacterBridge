@@ -2,7 +2,7 @@
 
 [离线命令起步页](开始制作.html) · [完整制作手册](../docs/roles/README.md) · [选配与 AI 执行](../docs/roles/AI.md) · [SDK 说明](README.md)
 
-适用 SPT 5.0.0 正式版、Unity 6000.5.7f1 和 Windows x64。这里保留模型制作经验。实际构建、交付和兼容性按当前脚本与实测结果判断。[4.1.6 原始教程](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Guide.md) 与当时的工具一起维护。
+适用 SPT 5.0.x 正式版、Unity 6000.5.7f1 和 Windows x64。这里保留模型制作经验。实际构建、交付和兼容性按当前脚本与实测结果判断。[4.1.6 原始教程](https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Guide.md) 与当时的工具一起维护。
 
 ## 01　准备环境
 

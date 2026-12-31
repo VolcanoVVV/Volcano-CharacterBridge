@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
  [Alias('游戏目录')][string]$GameDir=$env:CB_GAME,
+ [string]$ReferenceGameDir,
  [Alias('角色')][ValidatePattern('^[A-Za-z][A-Za-z0-9]{1,29}$')][string[]]$Role=@('Perlica','Daniya'),
  [Parameter(Mandatory)][string]$Archives,
  [ValidateRange(1025,65535)][Alias('端口')][int]$Port=27943,
@@ -12,7 +13,7 @@ $ErrorActionPreference='Stop'
 $GameDir=(Resolve-Path -LiteralPath $GameDir).Path
 $src=Join-Path $GameDir SPT_Runtime
 $fixture=$null
-& "$PSScriptRoot/Tools/TestRegistration5.ps1" -GameDir $GameDir -Archives $Archives -Roles $Role -Result ([ref]$fixture)
+& "$PSScriptRoot/Tools/TestRegistration5.ps1" -GameDir $GameDir -ReferenceGameDir $ReferenceGameDir -Archives $Archives -Roles $Role -Result ([ref]$fixture)
 if (!$fixture) { throw 'No verified data fixture' }
 $probe="$PSScriptRoot/Tests/ServerProbe"
 & dotnet build "$probe/ServerProbe.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$GameDir"

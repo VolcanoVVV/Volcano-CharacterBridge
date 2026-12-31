@@ -1,10 +1,15 @@
 #requires -Version 7.0
 [CmdletBinding()]
 param([Alias('游戏目录')][string]$GameDir=$env:CB_GAME,
+      [string]$ReferenceGameDir,
       [Alias('动作文件')][string[]]$Bundles, [switch]$UseBuiltClient)
 $ErrorActionPreference='Stop'
 $sdk=Split-Path -Parent $PSScriptRoot
 . "$PSScriptRoot/WorkspaceCleanup.ps1"
+. "$PSScriptRoot/SptCompatibility.ps1"
+if(!$ReferenceGameDir){$ReferenceGameDir=$GameDir}
+$ReferenceGameDir=(Resolve-Path -LiteralPath $ReferenceGameDir).Path
+Assert-CbSptTestPair -GameDir $GameDir -ReferenceGameDir $ReferenceGameDir
 Assert-CbPlainPath $sdk -IgnorePins
 if(Test-Path -LiteralPath "$sdk/Build"){Assert-CbPlainPath "$sdk/Build" -IgnorePins}
 $runtime=Join-Path (Resolve-Path -LiteralPath $GameDir).Path 'SPT_Runtime'
@@ -18,7 +23,7 @@ Write-Host "Isolated action fixture $fixture"
 $projects=@('Tests/Registration/RegistrationTests')
 if(!$UseBuiltClient){$projects+='Dance/CharacterBridge.Dance','Tests/IL2CPP/ClientLifecycleTests'}
 foreach($project in $projects){
- & dotnet build "$sdk/$project.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$GameDir"
+ & dotnet build "$sdk/$project.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$ReferenceGameDir"
  if($LASTEXITCODE){throw "Failed building $project"}
 }
 [IO.File]::Copy("$sdk/SharedServer/$bin/CharacterBridge.Server.dll","$mod/CharacterBridge.Server.dll")

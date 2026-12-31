@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$GameDir = $env:CB_GAME,
+    [string]$ReferenceGameDir,
     [Parameter(Mandatory)][string]$Archives,
     [ref]$Result,
     [ValidatePattern('^[A-Za-z][A-Za-z0-9]{1,29}$')][string[]]$Roles = @('Perlica','Daniya')
@@ -10,11 +11,12 @@ $ErrorActionPreference = 'Stop'
 $sdk = Split-Path -Parent $PSScriptRoot
 $GameDir = (Resolve-Path -LiteralPath $GameDir).Path
 $runtime = Join-Path $GameDir 'SPT_Runtime'
-if ((Get-Item -LiteralPath "$runtime/SPTarkov.Server.Core.dll").VersionInfo.ProductVersion -notmatch '^5\.0\.0-RELEASE(\+|$)') {
-    throw 'Expected SPT 5.0.0 RELEASE'
-}
+. "$PSScriptRoot/SptCompatibility.ps1"
+if (!$ReferenceGameDir) { $ReferenceGameDir = $GameDir }
+$ReferenceGameDir = (Resolve-Path -LiteralPath $ReferenceGameDir).Path
+Assert-CbSptTestPair -GameDir $GameDir -ReferenceGameDir $ReferenceGameDir
 $tests = "$sdk/Tests/Registration"
-& dotnet build "$tests/RegistrationTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$GameDir"
+& dotnet build "$tests/RegistrationTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$ReferenceGameDir"
 if ($LASTEXITCODE) { throw 'Server or registration test build failed' }
 
 . "$PSScriptRoot/WorkspaceCleanup.ps1"
@@ -58,7 +60,7 @@ foreach ($id in $Roles) {
     Tee-Object -FilePath "$fixture/registration.log"
 if ($LASTEXITCODE) { throw "Registration failed: $fixture" }
 $client = "$sdk/Tests/IL2CPP"
-& dotnet build "$client/ClientLifecycleTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$GameDir"
+& dotnet build "$client/ClientLifecycleTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$ReferenceGameDir"
 if ($LASTEXITCODE) { throw 'Client discovery test build failed' }
 & dotnet "$client/bin/Release/net10.0/ClientLifecycleTests.dll" $GameDir $fixture 2>&1 |
     Tee-Object -FilePath "$fixture/discovery.log"

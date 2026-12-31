@@ -15,8 +15,9 @@ $sdk = (Get-Item -LiteralPath "$PSScriptRoot/../../SDK").FullName
 $game = (Get-Item -LiteralPath $GameDir).FullName
 $source = (Get-Item -LiteralPath $Release).FullName
 foreach ($dir in $game,$source,"$sdk/Build") { Assert-CbPlainPath $dir -IgnorePins }
-if ((Get-Item -LiteralPath "$game/SPT_Runtime/SPTarkov.Server.Core.dll").VersionInfo.ProductVersion -notmatch '^5\.0\.0-RELEASE(\+|$)' -or
-    !(Test-Path -LiteralPath "$game/EscapeFromTarkov.exe" -PathType Leaf)) { throw 'Expected SPT 5.0 game directory' }
+. "$sdk/Tools/SptCompatibility.ps1"
+[void](Get-CbSptInstallation -GameDir $game -Client -Server)
+if (!(Test-Path -LiteralPath "$game/EscapeFromTarkov.exe" -PathType Leaf)) { throw 'Expected SPT 5.0.x game directory' }
 
 function Get-LocalDigest([string]$Path) {
     Assert-CbPlainPath $Path -IgnorePins

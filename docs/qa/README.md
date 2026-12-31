@@ -20,7 +20,7 @@
 
 ## 选取最小的离线检查
 
-以下命令在 **5.0 Git 根目录**的 PowerShell 7 中分段执行。`CB_GAME` 指向具有匹配 interop 的 SPT 5.0.0 RELEASE 根目录，`CB_UNITY` 指向 Unity 6000.5.7f1 的 Unity.exe。完整客户端需 Windows x64、D3D11、.NET 10 SDK。素材与脚本先在隔离副本核实来源。每条命令检查退出状态，失败时停止后续交付。
+以下命令在 **5.0 Git 根目录**的 PowerShell 7 中分段执行。`CB_GAME` 指向具有匹配 interop 的 SPT 5.0.x RELEASE 根目录，`CB_UNITY` 指向 Unity 6000.5.7f1 的 Unity.exe。完整客户端需 Windows x64、D3D11、.NET 10 SDK。素材与脚本先在隔离副本核实来源。每条命令检查退出状态，失败时停止后续交付。
 
 ### 文档与登记数据
 
@@ -62,7 +62,7 @@ node docs/tools/test_reader.cjs
 | 单个新 PMX | [扫描、导出、Starter.Build 与独立回读](../roles/README.md)。如需验证从零可复现，用空目录走 `Invoke-Probe.ps1 -Destination <新绝对路径> -Registration` |
 | 已登记扩展的旧工程 | 先查 [New-Unity6RoleCheck](../../SDK/Tools/New-Unity6RoleCheck.ps1) 的输入与配方，匹配 `RolePacks/<ID>` 源码。`-BuildBundles` 会执行工程脚本，仅运行已审查项目 |
 | 新游戏画风或生成器 | [隔离实验](../shaders/README.md)，对照无关画风的依赖、编译、材质绑定与开关，打包和回读需要另测 |
-| 原生回调、资源生命周期、工坊或服务端 | 完整构建和离线交互，再按下方选择实机镜头。`TestClientStartup.ps1` 等阶段脚本的旧标志仅覆盖相应阶段 |
+| 原生回调、资源生命周期、工坊或服务端 | 完整构建和离线交互，再按下方选择实机镜头。`TestClientStartup.ps1` 检查当次客户端初始化，实机画面需要另验 |
 | 独立动作 | `./SDK/Tools/TestActionAuthoring.ps1 -VerifyServer` 生成中性轨道，检查单项、批量、配套表情、回读、ZIP、SPT 回调与客户端清单。可加 `-Count 254`。从 Blender 开始的测试见[制作器自检](../../SDK/Tools/UEAnim/README.md)。可另用 `./SDK/Tools/TestActionModules.ps1 -Bundles $files` 检查实际资源 |
 | 插件与接口 | 核对实际引用、已装程序集版本，分别测试扩展存在、缺席与卸载。`ABI scanned 0` 时没有测到角色 DLL |
 
@@ -134,6 +134,26 @@ $files = @(Get-ChildItem -LiteralPath $modules -File -Filter '*.bundle' | ForEac
 ## 检查合包的实际插件目录
 
 `./Build.ps1 -WithRoles -WithDance -Unified` 会对 `Install/` 里的成品执行 [BepInEx 发现测试](../../SDK/Tests/IL2CPP/InstallDiscovery.cs)，只把 DLL 展开到独立临时目录。`DISCOVERY PASS` 要求入口标识、路径、进程过滤和依赖正确。完整组合预期 11 个插件入口，含兼容标记。核心单独构建应为 2 个。保留 `PACKAGE PASS`、`DISCOVERY PASS` 和同一轮 `SHA256.txt`。实机另核对启动、旧插件重复、角色目录及动作资源解析，不能把发现结果当作已执行或可游玩。
+
+## 跨补丁验证
+
+安装目录名不能证明运行版本。确认 `SPTushonka.Custom`、`Common`、`Reflection` 与服务端 `Server.Core`、`DI`、`Common` 同属一个正式补丁。客户端产品版本示例为 `5.0.1+…`，服务端为 `5.0.1-RELEASE+…`。加载器和服务端按 `~5.0.0` 接受 5.0.x 正式版，继续检查 EFT 1.3.5.48982、Unity 6000.5.7f1 和 BepInEx 6。预览版、跨次版本和错配的安装会被拦截。各补丁首次启动后核对 interop 与本轮日志。
+
+先在独立检出中用最低支持版本生成 `Install` 下的 ZIP。`$floor` 和 `$target` 是两个完整、可信的安装根，`$zip` 是同一个已核对的合包路径，`$archives` 是角色 ZIP 目录。只测核心时改用 `-CoreOnly`，按构建实际选择 `-WithRoles` 和 `-WithDance`。下列检查不启动游戏。
+
+```powershell
+./Build.ps1 -GameDir $floor -WithRoles -WithDance -Unified
+./SDK/Tests/Test-SptCompatibility.ps1 -GameDir $floor  -Archive $zip -WithRoles -WithDance
+./SDK/Tests/Test-SptCompatibility.ps1 -GameDir $target -Archive $zip -WithRoles -WithDance
+./SDK/Tools/TestActionModules.ps1 -ReferenceGameDir $floor -GameDir $target
+./SDK/Tools/TestRegistration5.ps1 -ReferenceGameDir $floor -GameDir $target -Archives $archives -Roles Perlica,Daniya
+```
+
+[兼容性检查](../../SDK/Tests/Test-SptCompatibility.ps1)隔离编译测试程序，用目标加载器读取 ZIP 中实际插件及 `SPTushonka.Custom` 的元数据，核对依赖范围、直接引用的最低程序集版本和合成日志夹具。两次 `SPT PATCH PASS` 的 SHA-256 必须一致。需要实际隔离服时再跑上文的 `TestRegistration.ps1`，指定 `-ReferenceGameDir $floor -GameDir $target`。该步骤从同一份源码按基线重新构建服务端，使用目标版本的 SPT 启动。发布核查时还需比对测试服和 ZIP 中的服务端 DLL 摘要。
+
+本次对照中，旧版依赖 `5.0.0` 在 5.0.1 被拒绝。反过来，直接用 5.0.1 编译的 DLL 引用了 Il2CppInterop.Runtime 1.6.30，5.0.0 只有 1.6.26。以 5.0.0 为基线的合包通过两个版本的发现与依赖检查，另测了两个版本的隔离服务端。还没有以本批 DLL 做 5.0.1 游戏画面验收。未来新补丁即使通过版本规则，也需重跑这些检查及实机回归。
+
+实机启动前记下 `$started = Get-Date`。在已备份且安装好对应合包的测试实例启动后，运行 `./SDK/Tools/TestClientStartup.ps1 -GameDir $target -Archive $zip -StartedAfter $started`。脚本核对已装 Core、API 摘要和最新会话的 SPT Custom 版本、初始化顺序、LateUpdate。只有已采集 600 帧时才加 `-RequireSample`。如实机启动失败，先找最早一条依赖或类型错误，区分精确版本、缺失 API、旧目录重复、interop 生成失败和角色资源加载失败。
 
 ## 0.9.0 发布判断
 

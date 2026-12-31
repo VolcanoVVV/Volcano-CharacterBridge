@@ -28,7 +28,12 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
 };
 if (args.Length == 5 && args[1] == "--install-manifest")
 {
-    InstallDiscovery.Verify(root, Path.GetFullPath(args[2]), int.Parse(args[3]), bool.Parse(args[4]));
+    try { InstallDiscovery.Verify(root, Path.GetFullPath(args[2]), int.Parse(args[3]), bool.Parse(args[4])); }
+    catch (InvalidDataException ex)
+    {
+        Console.Error.WriteLine("DISCOVERY FAIL " + ex.Message);
+        Environment.ExitCode = 1;
+    }
     return;
 }
 if (args.Length == 4 && args[1] == "--action-manifest")
@@ -256,6 +261,7 @@ static class Tests
         var main = plugins.Single(p => p.Metadata.GUID == BridgePlugin.Id);
         Check(main.Metadata.Version.ToString() == BridgeRelease.Version, "plugin version");
         Check(main.Dependencies.Single().DependencyGUID == "com.sptushonka.custom", "5.0 dependency");
+        InstallDiscovery.CheckVersionRange(main.Dependencies.Single());
         Check(plugins.Single(p => p.Metadata.GUID == "volcano.characterbridge")
             .Dependencies.Single().DependencyGUID == BridgePlugin.Id, "legacy marker");
         Check(main.Processes.Single().ProcessName == "EscapeFromTarkov.exe", "process filter");

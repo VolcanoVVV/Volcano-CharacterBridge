@@ -1,6 +1,6 @@
 # 新画风接入与验收 · Render API 2
 
-适用 0.9.0 的 SPT 5.0.0 IL2CPP 分支、Unity 6000.5.7f1、Windows D3D11。「3.3」指本轮光照实现，包内仍声明 renderApi 2、rigApi 1、workshopApi 1。只用旧输入时，先让旧客户端读新包。老包可以保留原有风格、原有顶点布局与私有绘制。
+适用 0.9.0 的 SPT 5.0.x IL2CPP 分支、Unity 6000.5.7f1、Windows D3D11。「3.3」指本轮光照实现，包内仍声明 renderApi 2、rigApi 1、workshopApi 1。只用旧输入时，先让旧客户端读新包。老包可以保留原有风格、原有顶点布局与私有绘制。
 
 ## 从一份材质做起
 

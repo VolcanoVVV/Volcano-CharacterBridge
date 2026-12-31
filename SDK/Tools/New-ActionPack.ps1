@@ -15,8 +15,9 @@ if($Pack -cnotmatch '\A[a-z0-9][a-z0-9_-]{0,47}\z' -or $Pack -match '^(con|prn|a
 }
 if($UseBuiltBundle -and ($SourceDirectory -or $ActionId)){throw '旧动作库只能整体迁移。单项导出需要动作源目录。'}
 if($BuiltBundle -and !$UseBuiltBundle){throw '指定旧文件时需同时提供 -UseBuiltBundle'}
-if($GameDir -and (Get-Item -LiteralPath "$GameDir/SPT_Runtime/SPTarkov.Server.Core.dll").VersionInfo.ProductVersion -notmatch '^5\.0\.0-RELEASE(\+|$)'){
- throw 'GameDir 需指向 SPT 5.0.0 正式版根目录，离线制作可省略此参数'
+if($GameDir){
+ . "$PSScriptRoot/SptCompatibility.ps1"
+ [void](Get-CbSptInstallation -GameDir $GameDir -Server)
 }
 $root=Split-Path $PSScriptRoot -Parent
 . "$PSScriptRoot/WorkspaceCleanup.ps1"

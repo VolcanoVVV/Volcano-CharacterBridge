@@ -181,7 +181,7 @@ pre code { color: inherit; padding: 0; background: transparent; display: block; 
 <a href="#architecture"><b>定位改动 <span>↗</span></b><small>责任边界 · 对照与撤回</small></a>
 </div><nav class="outline" aria-label="本章小节"><a href="#home--1">我现在要做什么</a><a href="#home--2">第一次接手，先走哪条路</a><a href="#home--3">在本机用书</a><a href="#home--4">使用随库技能</a></nav>
 <p><a href="#coupling">耦合审计</a> · <a href="#ai">给 AI 的入口</a> · <a href="#index">原始资料索引</a> · <a href="../README.md">项目首页</a></p>
-<p>适用 SPT 5.0.0 IL2CPP、Unity 6000.5.7f1、CharacterBridge 0.9.0 开发线。先确定正在维护的检出与实际使用的包。下表的两列分别讲清操作原理与执行要求。Markdown 是维护源，离线书由这些页面生成。</p>
+<p>适用 SPT 5.0.x IL2CPP、Unity 6000.5.7f1、CharacterBridge 0.9.0 开发线。先确定正在维护的检出与实际使用的包。下表的两列分别讲清操作原理与执行要求。Markdown 是维护源，离线书由这些页面生成。</p>
 <h2 id="home--1">我现在要做什么</h2>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
@@ -744,10 +744,12 @@ $audit.Modules | Select-Object Assembly, Compiled, SymbolDocuments, InternalRefe
 <p>工具只验证受检配置。它会核对已登记角色项目集合、程序集身份、引用方向、源码归属、重复编译和已知可选依赖。先干净构建，避免旧 DLL 混入。变更行扫描另见 <a href="tools/review_boundaries.py">review_boundaries.py</a>。发现新例外时先记录责任人、理由、触发条件和非目标对照，再决定是否调整边界。<strong>不要为消除报警删除旧资源回退。</strong></p>
 </article>
 <article data-group="human" id="change" tabindex="-1" aria-label="变更与回退卡"><div class="chapter"><span>开发者　/　04</span><a href="architecture/%E5%8F%98%E6%9B%B4%E5%8D%A1.md">Markdown 源文件 ↗</a></div>
-<h1>一次修改的边界与交接卡</h1><nav class="outline" aria-label="本章小节"><a href="#change--1">5.0 首轮解耦约定</a><a href="#change--2">通用记录</a><a href="#change--3">用实际差异检查责任层</a><a href="#change--4">例一 · 一副手套只在某一件外套里穿模</a><a href="#change--5">例二 · 同游戏的两人都需要新的发丝高光</a><a href="#change--6">例三 · 所有人的新相机都拿不到场景受光</a></nav>
+<h1>一次修改的边界与交接卡</h1><nav class="outline" aria-label="本章小节"><a href="#change--1">补丁兼容边界</a><a href="#change--2">5.0 首轮解耦约定</a><a href="#change--3">通用记录</a><a href="#change--4">用实际差异检查责任层</a><a href="#change--5">例一 · 一副手套只在某一件外套里穿模</a><a href="#change--6">例二 · 同游戏的两人都需要新的发丝高光</a><a href="#change--7">例三 · 所有人的新相机都拿不到场景受光</a></nav>
 <p><a href="#architecture">模块界限</a> · <a href="#architecture-ai">AI 路由</a> · <a href="#qa">测试选取</a></p>
 <p>可在任务记录或代码评审中复制下表。小修用一段话说明即可。新角色还需<a href="#options">角色制作卡</a>。</p>
-<h2 id="change--1">5.0 首轮解耦约定</h2>
+<h2 id="change--1">补丁兼容边界</h2>
+<p>宿主版本通过加载器依赖、服务端元数据与构建输入三处核对。以最低支持版本编译，将同一份合包交给另一个补丁的实际加载器检查。保持 Unity、游戏版本、角色与动作协议各自独立。回退时恢复同一批插件、服务端与内容包。见<a href="#qa">跨补丁验证</a>。</p>
+<h2 id="change--2">5.0 首轮解耦约定</h2>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -779,7 +781,7 @@ $audit.Modules | Select-Object Assembly, Compiled, SymbolDocuments, InternalRefe
 </tr>
 </tbody>
 </table></div>
-<h2 id="change--2">通用记录</h2>
+<h2 id="change--3">通用记录</h2>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -834,18 +836,18 @@ $audit.Modules | Select-Object Assembly, Compiled, SymbolDocuments, InternalRefe
 </tr>
 </tbody>
 </table></div>
-<h2 id="change--3">用实际差异检查责任层</h2>
+<h2 id="change--4">用实际差异检查责任层</h2>
 <p>在目标 5.0 Git 根运行<a href="tools/review_boundaries.py">只读检查</a>。第一条比较工作树与 HEAD，含对应目录下未忽略的新源码。第二条只看暂存，适合有多人未完成改动的工作区。</p>
 <pre><code class="language-powershell">python -B -X utf8 docs/tools/review_boundaries.py
 python -B -X utf8 docs/tools/review_boundaries.py --staged --role Nova01
 </code></pre>
 <p>它从迁移清单、本地扩展表和显式传入的 ID 找线索。输出模块计数与待审行号。<code>ROLE</code> 查共享逻辑硬写角色或两个扩展相互依赖，<code>ADAPTER</code> 查第三方接入，<code>DEPENDENCY</code> 查制作目录和本地插件硬依赖，<code>HOST</code> 查服务端或 API 引入客户端实现，<code>GAME</code> 和 <code>PRIVATE</code> 查错误引用，<code>HOST-LOCK</code> 提醒宿主快照变化。</p>
 <p>这是对已登记源码路径、新增文本行和宿主目录的辅助检查。即使有提示也不会修改代码或阻止提交。删除的逻辑、其他目录、无标识的常量、别名、生成依赖、运行时资源交换仍需人工和隔离试验。合法迁移键、通用角色发现和注释可能命中，先查上下文。以 <code>git diff</code> 对照 <a href="#architecture">模块界限</a>，看是否确实跨到错误的层。</p>
-<h2 id="change--4">例一 · 一副手套只在某一件外套里穿模</h2>
+<h2 id="change--5">例一 · 一副手套只在某一件外套里穿模</h2>
 <p>先用同一动作对照其他衣服，查原手流、袖口分件、权重和接触设置。若只涉及这件外套，修相应配方或该角色的局部接触模块。禁改通用手长、公共握持倍率和所有角色的骨号。对照另一套装、另一个人和退出动作，核对手部比例和恢复。撤回时恢复该角色上一版的整套依赖。</p>
-<h2 id="change--5">例二 · 同游戏的两人都需要新的发丝高光</h2>
+<h2 id="change--6">例二 · 同游戏的两人都需要新的发丝高光</h2>
 <p>先确认实际画风、材质类型和输入通道一致。角色负责提供发丝区域，游戏画风模块使用已有中性光照输入计算高光。另一款游戏的依赖与固定帧应保持不变。缺少贴图时取旧值。若需要新增公共输入，另列生产者、缺省与版本安排，不能把该游戏的高光公式放进公共宿主。</p>
-<h2 id="change--6">例三 · 所有人的新相机都拿不到场景受光</h2>
+<h2 id="change--7">例三 · 所有人的新相机都拿不到场景受光</h2>
 <p>先区分相机未被识别、环境未采集、材质没有消费和回调时序。若证据指向通用相机生命周期，客户端负责注册、新旧相机切换、解绑与状态恢复，保留画风和角色输入。用世界相机、菜单相机、无角色原版、切图和禁用后对照。即使角色恢复亮度，背景物件消失也必须另立验证项。</p>
 </article>
 <article data-group="human" id="roles" tabindex="-1" aria-label="制作第一个角色"><div class="chapter"><span>开发者　/　05</span><a href="roles/README.md">Markdown 源文件 ↗</a></div>
@@ -1593,6 +1595,7 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 </article>
 <article data-group="human" id="runtime" tabindex="-1" aria-label="客户端与服务端"><div class="chapter"><span>开发者　/　09</span><a href="runtime/README.md">Markdown 源文件 ↗</a></div>
 <h1>客户端与服务端维护手册</h1><nav class="outline" aria-label="本章小节"><a href="#runtime--1">一次角色显示经过哪些步骤</a><a href="#runtime--3">操作与实际生效点</a><a href="#runtime--6">可拆卸组件与开发中功能</a></nav>
+<p><strong>适配范围</strong>　面向 SPT 5.0.x 正式补丁。升级后先核对实际客户端加载器、服务端和配置，发布同一份 DLL 时执行<a href="#qa">跨补丁验证</a>。</p>
 <p><a href="#home">交接首页</a> · <a href="#runtime-ai">AI 排查单</a> · <a href="#architecture">模块界限</a> · <a href="#qa">构建和交付</a></p>
 <h2 id="runtime--1">一次角色显示经过哪些步骤</h2>
 <ol>
@@ -1678,7 +1681,7 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 </ul>
 </article>
 <article data-group="human" id="qa" tabindex="-1" aria-label="验收与交付"><div class="chapter"><span>开发者　/　10</span><a href="qa/README.md">Markdown 源文件 ↗</a></div>
-<h1>验收、交付与回退</h1><nav class="outline" aria-label="本章小节"><a href="#qa--1">先确定这轮要证明什么</a><a href="#qa--2">选取最小的离线检查</a><a href="#qa--7">在游戏里复现一次，而非每改一行就重启</a><a href="#qa--8">单动作与混合安装的验收</a><a href="#qa--9">检查合包的实际插件目录</a><a href="#qa--10">0.9.0 发布判断</a><a href="#qa--11">发包与回退</a></nav>
+<h1>验收、交付与回退</h1><nav class="outline" aria-label="本章小节"><a href="#qa--1">先确定这轮要证明什么</a><a href="#qa--2">选取最小的离线检查</a><a href="#qa--7">在游戏里复现一次，而非每改一行就重启</a><a href="#qa--8">单动作与混合安装的验收</a><a href="#qa--9">检查合包的实际插件目录</a><a href="#qa--10">跨补丁验证</a><a href="#qa--11">0.9.0 发布判断</a><a href="#qa--12">发包与回退</a></nav>
 <p><a href="#home">交接首页</a> · <a href="#qa-ai">AI 验收单</a> · <a href="../VERIFY.md">现有测试细节</a> · <a href="../RolePacks/Migration5/README.md">整批重建记录</a></p>
 <h2 id="qa--1">先确定这轮要证明什么</h2>
 <p>举例，换了一张眼影遮罩，先交同角色、同镜头的开关对照和打包回读。改了所有游戏共用的受光输入，则需要跨画风、世界相机、不同设备和老包回退。把受影响的路径写成检查项，缺少条件就标明，避免用别处的绿灯填空。</p>
@@ -1730,7 +1733,7 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 </table></div>
 <p>每轮收据至少留 Git 提交和工作树差异、SDK 清单摘要、Unity / EFT / SPT / API 版本、输入 ID 与包摘要、命令、退出码、日志位置、镜头与预期。不要把档案、用户名、机器路径、会话令牌或受限截图提交到公开仓库。</p>
 <h2 id="qa--2">选取最小的离线检查</h2>
-<p>以下命令在 <strong>5.0 Git 根目录</strong>的 PowerShell 7 中分段执行。<code>CB_GAME</code> 指向具有匹配 interop 的 SPT 5.0.0 RELEASE 根目录，<code>CB_UNITY</code> 指向 Unity 6000.5.7f1 的 Unity.exe。完整客户端需 Windows x64、D3D11、.NET 10 SDK。素材与脚本先在隔离副本核实来源。每条命令检查退出状态，失败时停止后续交付。</p>
+<p>以下命令在 <strong>5.0 Git 根目录</strong>的 PowerShell 7 中分段执行。<code>CB_GAME</code> 指向具有匹配 interop 的 SPT 5.0.x RELEASE 根目录，<code>CB_UNITY</code> 指向 Unity 6000.5.7f1 的 Unity.exe。完整客户端需 Windows x64、D3D11、.NET 10 SDK。素材与脚本先在隔离副本核实来源。每条命令检查退出状态，失败时停止后续交付。</p>
 <h3 id="qa--3">文档与登记数据</h3>
 <pre><code class="language-powershell">git status --short --branch
 git rev-parse HEAD
@@ -1781,7 +1784,7 @@ node docs/tools/test_reader.cjs
 </tr>
 <tr>
 <td>原生回调、资源生命周期、工坊或服务端</td>
-<td>完整构建和离线交互，再按下方选择实机镜头。<code>TestClientStartup.ps1</code> 等阶段脚本的旧标志仅覆盖相应阶段</td>
+<td>完整构建和离线交互，再按下方选择实机镜头。<code>TestClientStartup.ps1</code> 检查当次客户端初始化，实机画面需要另验</td>
 </tr>
 <tr>
 <td>独立动作</td>
@@ -1876,7 +1879,19 @@ $fixture = $null
 <p>核对每个角色的 6 个外观、2 份报价和每个 <code>[CB.TestOnly] action … verified</code>，最后应有 <code>SPT HOST PASS</code> 与正常退出。仅此结果不能证明轮盘出现或客户端画面正常。单机手测时，用原组合先保存旧轮盘，再做 0 → 1 → 2 → 1 → 2 的安装、移除、恢复。每步重启两端，分别核对共享动作、私有待机、收藏、空位、编号冲突和已分配的槽。最后撤下 Dance，确认核心可用且按键、相机和道具都已恢复。</p>
 <h2 id="qa--9">检查合包的实际插件目录</h2>
 <p><code>./Build.ps1 -WithRoles -WithDance -Unified</code> 会对 <code>Install/</code> 里的成品执行 <a href="../SDK/Tests/IL2CPP/InstallDiscovery.cs">BepInEx 发现测试</a>，只把 DLL 展开到独立临时目录。<code>DISCOVERY PASS</code> 要求入口标识、路径、进程过滤和依赖正确。完整组合预期 11 个插件入口，含兼容标记。核心单独构建应为 2 个。保留 <code>PACKAGE PASS</code>、<code>DISCOVERY PASS</code> 和同一轮 <code>SHA256.txt</code>。实机另核对启动、旧插件重复、角色目录及动作资源解析，不能把发现结果当作已执行或可游玩。</p>
-<h2 id="qa--10">0.9.0 发布判断</h2>
+<h2 id="qa--10">跨补丁验证</h2>
+<p>安装目录名不能证明运行版本。确认 <code>SPTushonka.Custom</code>、<code>Common</code>、<code>Reflection</code> 与服务端 <code>Server.Core</code>、<code>DI</code>、<code>Common</code> 同属一个正式补丁。客户端产品版本示例为 <code>5.0.1+…</code>，服务端为 <code>5.0.1-RELEASE+…</code>。加载器和服务端按 <code>~5.0.0</code> 接受 5.0.x 正式版，继续检查 EFT 1.3.5.48982、Unity 6000.5.7f1 和 BepInEx 6。预览版、跨次版本和错配的安装会被拦截。各补丁首次启动后核对 interop 与本轮日志。</p>
+<p>先在独立检出中用最低支持版本生成 <code>Install</code> 下的 ZIP。<code>$floor</code> 和 <code>$target</code> 是两个完整、可信的安装根，<code>$zip</code> 是同一个已核对的合包路径，<code>$archives</code> 是角色 ZIP 目录。只测核心时改用 <code>-CoreOnly</code>，按构建实际选择 <code>-WithRoles</code> 和 <code>-WithDance</code>。下列检查不启动游戏。</p>
+<pre><code class="language-powershell">./Build.ps1 -GameDir $floor -WithRoles -WithDance -Unified
+./SDK/Tests/Test-SptCompatibility.ps1 -GameDir $floor  -Archive $zip -WithRoles -WithDance
+./SDK/Tests/Test-SptCompatibility.ps1 -GameDir $target -Archive $zip -WithRoles -WithDance
+./SDK/Tools/TestActionModules.ps1 -ReferenceGameDir $floor -GameDir $target
+./SDK/Tools/TestRegistration5.ps1 -ReferenceGameDir $floor -GameDir $target -Archives $archives -Roles Perlica,Daniya
+</code></pre>
+<p><a href="../SDK/Tests/Test-SptCompatibility.ps1">兼容性检查</a>隔离编译测试程序，用目标加载器读取 ZIP 中实际插件及 <code>SPTushonka.Custom</code> 的元数据，核对依赖范围、直接引用的最低程序集版本和合成日志夹具。两次 <code>SPT PATCH PASS</code> 的 SHA-256 必须一致。需要实际隔离服时再跑上文的 <code>TestRegistration.ps1</code>，指定 <code>-ReferenceGameDir $floor -GameDir $target</code>。该步骤从同一份源码按基线重新构建服务端，使用目标版本的 SPT 启动。发布核查时还需比对测试服和 ZIP 中的服务端 DLL 摘要。</p>
+<p>本次对照中，旧版依赖 <code>5.0.0</code> 在 5.0.1 被拒绝。反过来，直接用 5.0.1 编译的 DLL 引用了 Il2CppInterop.Runtime 1.6.30，5.0.0 只有 1.6.26。以 5.0.0 为基线的合包通过两个版本的发现与依赖检查，另测了两个版本的隔离服务端。还没有以本批 DLL 做 5.0.1 游戏画面验收。未来新补丁即使通过版本规则，也需重跑这些检查及实机回归。</p>
+<p>实机启动前记下 <code>$started = Get-Date</code>。在已备份且安装好对应合包的测试实例启动后，运行 <code>./SDK/Tools/TestClientStartup.ps1 -GameDir $target -Archive $zip -StartedAfter $started</code>。脚本核对已装 Core、API 摘要和最新会话的 SPT Custom 版本、初始化顺序、LateUpdate。只有已采集 600 帧时才加 <code>-RequireSample</code>。如实机启动失败，先找最早一条依赖或类型错误，区分精确版本、缺失 API、旧目录重复、interop 生成失败和角色资源加载失败。</p>
+<h2 id="qa--11">0.9.0 发布判断</h2>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -1909,7 +1924,7 @@ $fixture = $null
 </tbody>
 </table></div>
 <p>第三方模组和 Fika 本轮不列入单机支持。仓库源码公开、提供内部试用包、创建公开二进制发行版是独立操作。</p>
-<h2 id="qa--11">发包与回退</h2>
+<h2 id="qa--12">发包与回退</h2>
 <ul>
 <li><strong>按用途交付</strong>。使用者需要匹配的核心、API、服务端与所选角色，Dance 和动作资源另核。作者拿到的是带输入、工具与说明的工程。恢复工程、源码仓库和成品 ZIP 的输入能力不同。不要承诺公开仓库能独立重建受限原模。</li>
 <li><strong>署名与授权</strong>。按 <a href="../LICENSE">LICENSE</a>、<a href="../THIRD_PARTY.md">第三方声明</a>、<a href="../SDK/CharacterBridge-Licenses/THIRD_PARTY_NOTICES.md">SDK 随附声明</a>、<a href="../RolePacks/LICENSE.md">角色扩展说明</a> 核对每件输入。对模型、表情、贴图、配音、动作、音频和派生资料分别留来源与许可。无法确认分发范围的项目保留在本机，单列缺口。</li>
@@ -3104,6 +3119,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 </article>
 <article data-group="ai" id="runtime-ai" tabindex="-1" aria-label="运行时取证"><div class="chapter"><span>AI 执行　/　05</span><a href="runtime/AI.md">Markdown 源文件 ↗</a></div>
 <h1>客户端与服务端排查执行书</h1>
+<p>跨补丁兼容时先对照<a href="#qa-ai">版本检查</a>，分别记录加载器识别、托管回归、隔离注册和实机效果。明确旧版成功记录所属的补丁，保持客户端与服务端的版本范围一致。</p>
 <p><a href="#runtime">机制和症状</a> · <a href="#architecture-ai">改动边界</a> · <a href="#qa-ai">交付证据</a></p>
 <p>查路径先看<a href="#architecture">安装树</a>。扩展、Dance 与卡片分别归客户端核心目录下的 <code>Roles</code>、<code>Dance</code>、<code>Portraits</code>。加载器递归扫描，双份 GUID 先查新旧目录并存。旧角色 ZIP 只能用 <code>-DataOnly</code> 读取数据和卡片，不把旧 DLL 导入安装或标记为通过发行校验。角色导出使用专用 Unity 副本，验证导出后 <code>-SkipUnity</code> 仍可复用同一份输入。</p>
 <p><strong>动作变更</strong>　先读<a href="../SDK/Docs/Dance.md">制作与迁移</a>。检查 <code>New-ActionPack</code> 输出、<code>ActionRegistration</code>、<code>RoleDiscovery</code>、<code>Library.CheckModule</code>、<code>Library.Merge</code> 和 <code>WheelState</code>。用空目录、两包同首选编号、移除、恢复与错误包并存做对照。仓库显示兼容项，不能占用玩家已有的槽位。不要用文件名猜角色，服务端不能下发执行代码。旧库保持原命名与字节，不把多项库直接改成单项名。</p>
@@ -3160,7 +3176,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 </ol>
 </article>
 <article data-group="ai" id="qa-ai" tabindex="-1" aria-label="验收与交付"><div class="chapter"><span>AI 执行　/　06</span><a href="qa/AI.md">Markdown 源文件 ↗</a></div>
-<h1>AI 验收与交付执行书</h1><nav class="outline" aria-label="本章小节"><a href="#qa-ai--1">按顺序取证</a><a href="#qa-ai--2">单项动作与发布分级</a><a href="#qa-ai--3">可粘贴的交付记录</a></nav>
+<h1>AI 验收与交付执行书</h1><nav class="outline" aria-label="本章小节"><a href="#qa-ai--1">按顺序取证</a><a href="#qa-ai--2">补丁兼容性</a><a href="#qa-ai--3">单项动作与发布分级</a><a href="#qa-ai--4">可粘贴的交付记录</a></nav>
 <p>对每个扩展单独记录构建修订、DLL 文件摘要、版本、严格 ZIP 验收与隔离注册结果。两次构建即使版本相同也可能有不同实现。先读<a href="#coupling">实物差异与卡片测试</a>。缺少可信配套 DLL 时只报告数据层结果，不放宽发布校验。</p>
 <p><a href="#qa">测试与回退手册</a> · <a href="#architecture">模块界限</a> · <a href="#options">角色制作卡</a> · <a href="#ai">接手总表</a></p>
 <h2 id="qa-ai--1">按顺序取证</h2>
@@ -3172,10 +3188,12 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 <li>运行时结果只绑定到对应进程和已装摘要。区分日志证明的事件与画面证明的表现。用户手动进战局时只读日志和用户观察。离线能做的先合并做完，再列最少的待测镜头。</li>
 <li>变更版本、发布清单、部署或推送需要与授权一致。回退要考虑档案中已引用的角色。交付受限时可只交接源码、制作步骤和合成示例。不得为过测试覆盖历史凭据。</li>
 </ol>
-<h2 id="qa-ai--2">单项动作与发布分级</h2>
+<h2 id="qa-ai--2">补丁兼容性</h2>
+<p>按<a href="#qa">跨补丁验证</a>记录编译引用与实际运行版本。检查 <code>SptCompatibility.ps1</code>、<code>BridgePlugin</code> 的 <code>BepInDependency</code> 和服务端 <code>Metadata.SptVersion</code>。裸版本会变成精确相等。改最低版本或插件依赖时，保留补丁正例、越界反例、旧 ZIP 被新加载器拒绝的复现，以及同一修复 ZIP 在两个目标上的摘要。检查实际运行库，禁止靠改装 SPT、跳过加载器或去掉硬依赖放行。合成启动日志不计作实机。遇到升级问题先查当前会话是否真正启动了新版本。</p>
+<h2 id="qa-ai--3">单项动作与发布分级</h2>
 <p><code>-Unified</code> 应同时记录成品比对和 <code>DISCOVERY PASS</code>。加载器检查在临时目录读取 DLL 元数据，未启动游戏。核对干净安装与旧布局升级的两份实机证据时，确认加载地址、文件摘要、插件标识和数量与构建一致。</p>
 <p>单项构建先跑 <code>TestActionAuthoring.ps1 -VerifyServer</code>，有角色包的副本再用 <code>TestRegistration.ps1 -ActionBundles</code> 验启动后逐键登记。核对同名同号、下架空位、还原、私有待机和卸载。记录资源库数和可播放条目数。实机操作只在授权范围内进行。按<a href="#qa">分级表</a>分别判断作者工具、客户端和服务端。将本次证据、历史结果和未测项分开，不能从主线可见或构建通过直接推导可发 Beta 或正式版。</p>
-<h2 id="qa-ai--3">可粘贴的交付记录</h2>
+<h2 id="qa-ai--4">可粘贴的交付记录</h2>
 <pre><code class="language-text">范围 / 版本 / 源码提交 / 工作树差异
 待测组件、路径摘要与外部输入
 场景与动作 / 对照组 / 通过条件

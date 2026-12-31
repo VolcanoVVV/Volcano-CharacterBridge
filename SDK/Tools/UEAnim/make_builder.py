@@ -10,7 +10,7 @@ sys.path.insert(0, str(root / 'Tools'))
 import cb_licenses
 
 tools = {'Tools/' + name for name in
-         ('CBLicenses.ps1', 'New-ActionPack.ps1', 'Unity6Checks.ps1', 'WorkspaceCleanup.ps1')}
+         ('CBLicenses.ps1', 'New-ActionPack.ps1', 'SptCompatibility.ps1', 'Unity6Checks.ps1', 'WorkspaceCleanup.ps1')}
 inputs = {}
 for row in (root / 'SHA256SUMS.txt').read_text(encoding='utf-8-sig').splitlines():
     name = row[66:]
