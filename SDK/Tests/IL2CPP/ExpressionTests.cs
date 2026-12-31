@@ -1,4 +1,5 @@
 using CharacterBridge;
+using System.Runtime.CompilerServices;
 
 namespace CharacterBridge.Tests;
 
@@ -13,6 +14,26 @@ internal static class ExpressionTests
         try { action(); }
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException) { return; }
         throw new Exception("Invalid expression accepted");
+    }
+
+    // Keep tiering/OSR of the large test driver outside both allocation
+    // windows. Step itself still uses the production JIT settings. Count all
+    // 10,000 calls, including the first transition into each mixed state.
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    private static long MeasureSteps(ExpressionMixer mixer, float dt, bool expanded)
+    {
+        long start=GC.GetAllocatedBytesForCurrentThread();
+        if (expanded)
+        {
+            for (int i=0;i<10000;i++)
+                mixer.Step(dt,false,true,i%3==0,false,false,FaceState.Bleeding|FaceState.Stunned);
+        }
+        else
+        {
+            for (int i=0;i<10000;i++)
+                mixer.Step(dt,false,true,i%5==0,false,i%23==0);
+        }
+        return GC.GetAllocatedBytesForCurrentThread()-start;
     }
 
     internal static void Run(string directory)
@@ -96,10 +117,8 @@ internal static class ExpressionTests
             Check(peak>.74f && ReferenceEquals(result,face),"pulse simulation");
             library.Simulation=null;
             library.SimulatedPreset=null;
-            long start=GC.GetAllocatedBytesForCurrentThread();
-            for (int i=0;i<10000;i++) a.Step(dt,false,true,i%5==0,false,i%23==0);
-            long bytes=GC.GetAllocatedBytesForCurrentThread()-start;
-            Check(bytes==0,"hot loop "+bytes);
+            long bytes=MeasureSteps(a,dt,false);
+            Check(bytes==0,$"hot loop {hz} Hz allocated {bytes} B");
             Console.WriteLine($"PASS expression {hz} Hz, 10000 mixed steps {bytes} B");
             a.Reset();
             Check(ReferenceEquals(a.Step(dt,false,false,false,false,false),face),"suspend");
@@ -132,9 +151,8 @@ internal static class ExpressionTests
         all.Reset();
         var hit=all.Step(.5f,false,false,false,false,true,FaceState.Bleeding);
         Check(Math.Abs(hit.channels[4].value-.21f)<.001f,"hurt overrides continuous bleeding");
-        var before=GC.GetAllocatedBytesForCurrentThread();
-        for(int i=0;i<10000;i++) all.Step(.016f,false,true,i%3==0,false,false,FaceState.Bleeding|FaceState.Stunned);
-        Check(GC.GetAllocatedBytesForCurrentThread()==before,"expanded mixer allocated");
+        long expandedBytes=MeasureSteps(all,.016f,true);
+        Check(expandedBytes==0,$"expanded mixer allocated {expandedBytes} B");
         var basis=new Dictionary<string,float> { ["raiseL"]=.4f };
         var target=new Dictionary<string,float>(basis);
         var keys=new HashSet<string>{"raiseL","lowerL","open"};

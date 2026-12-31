@@ -13,6 +13,20 @@ function Assert-CbCoreInput([string]$Path, [string]$Digest, [switch]$IsolatedCop
     if ($IsolatedCopy) { [IO.File]::WriteAllBytes($Path,$canonical) }
 }
 
+# Only explicitly named sources go into a fresh test or conversion project.
+function Copy-CbVerifiedSdkSource([string]$Sdk,[string]$Relative,[string]$Destination) {
+    if ($Relative -cnotmatch '\A(?:Tests|Tools)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.cs(?:proj)?\z') {
+        throw "Unexpected tool input $Relative"
+    }
+    Assert-CbPlainPath "$Sdk/$Relative" -IgnorePins
+    Assert-CbPlainPath "$Sdk/SHA256SUMS.txt" -IgnorePins
+    Assert-CbPlainPath (Split-Path -Parent $Destination) -IgnorePins
+    $row = @([IO.File]::ReadLines("$Sdk/SHA256SUMS.txt") | Where-Object { $_.EndsWith("  $Relative",[StringComparison]::Ordinal) })
+    if ($row.Count -ne 1 -or $row[0] -cnotmatch '^[0-9a-fA-F]{64}  '){ throw "Missing SDK input $Relative" }
+    [IO.File]::Copy("$Sdk/$Relative",$Destination,$false)
+    Assert-CbCoreInput $Destination $row[0].Substring(0,64) -IsolatedCopy
+}
+
 function Initialize-CbUnity6Project {
     param([string]$Sdk,[string]$Work,[switch]$VerifyInputs,[switch]$BuildBundles)
     Assert-CbPlainPath $Work -IgnorePins

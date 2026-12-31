@@ -7,7 +7,7 @@ using UnityEngine;
 using CharacterBridge;
 
 // One Unity build can compile many independent modules. Every module owns its
-// catalog, body, optional matching face, and any explicitly bound audio.
+// catalog, body, optional matching face, props and explicitly bound audio.
 public static class ActionBookBuilder {
  // Fresh staging projects otherwise generate random GUIDs, so rebuilding a
  // single unchanged module would invalidate SPT's content-addressed cache.
@@ -49,7 +49,6 @@ public static class ActionBookBuilder {
   var builds=new List<AssetBundleBuild>();
   var inputs=new List<List<string>>();
   foreach(var item in selected){
-   if(item.props!=null&&item.props.Length>0)throw new InvalidDataException("Use the prop-aware role exporter for "+item.clip);
    if(!tracks.TryGetValue(item.clip,out var track))throw new InvalidDataException("Missing track "+item.clip);
    string slug=id+"-"+item.id.ToString("D3",System.Globalization.CultureInfo.InvariantCulture);
    string folder="Assets/Output/Books/"+slug,name="dance-"+slug+".bundle";
@@ -70,7 +69,9 @@ public static class ActionBookBuilder {
   AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
   for(int i=0;i<inputs.Count;i++){
    var files=inputs[i];var build=builds[i];
-   EmoteAudio.Include(src,Path.GetDirectoryName(files[0]).Replace('\\','/'),files[0],files,null,Stamp);
+   string folder=Path.GetDirectoryName(files[0]).Replace('\\','/');
+   ActionProps.Include(selected[i],src,folder,files,Stamp);
+   EmoteAudio.Include(src,folder,files[0],files,null,Stamp);
    build.assetNames=files.ToArray();builds[i]=build;
   }
   var result=BuildPipeline.BuildAssetBundles(output,builds.ToArray(),BuildAssetBundleOptions.StrictMode|BuildAssetBundleOptions.ChunkBasedCompression|BuildAssetBundleOptions.ForceRebuildAssetBundle,BuildTarget.StandaloneWindows64);
@@ -88,6 +89,7 @@ public static class ActionBookBuilder {
        b.LoadAllAssets<GameObject>().Length!=0)throw new InvalidDataException("Invalid isolated catalog "+name);
     if(tracks.ContainsKey(item.clip+"_Face")&&item.data.shape.Length==0)
      throw new InvalidDataException("Unusable face track "+item.clip);
+    ActionProps.Verify(selected[i],item,b);
     var streams=b.LoadAllAssets<TextAsset>().ToDictionary(t=>t.name,t=>t.bytes);
     bool withFace=tracks.TryGetValue(item.clip+"_Face",out var paired);
     if(streams.Count!=(withFace?3:2)||!tracks[item.clip].SequenceEqual(streams["Motion"])||

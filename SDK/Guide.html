@@ -26,7 +26,7 @@ th{background:#d7e8e8}th,td{border:1px solid #bccfd4;padding:.6em;text-align:lef
 <a href="#start">返回页首 ↑</a></nav>
 <main id="start"><h1>从 PMX 到第一个双骨架角色</h1>
 <p><a href="%E5%BC%80%E5%A7%8B%E5%88%B6%E4%BD%9C.html">离线命令起步页</a> · <a href="../docs/roles/README.md">完整制作手册</a> · <a href="../docs/roles/AI.md">选配与 AI 执行</a> · <a href="README.md">SDK 说明</a></p>
-<p>适用 SPT 5.0.0 正式版、Unity 6000.5.7f1 和 Windows x64。这里保留模型制作经验。实际构建、交付和兼容性按当前脚本与实测结果判断。<a href="https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Guide.md">4.1.6 原始教程</a> 与当时的工具一起维护。</p>
+<p>适用 SPT 5.0.x 正式版、Unity 6000.5.7f1 和 Windows x64。这里保留模型制作经验。实际构建、交付和兼容性按当前脚本与实测结果判断。<a href="https://github.com/VolcanoVVV/Volcano-CharacterBridge/blob/4.1-legacy/SDK/Guide.md">4.1.6 原始教程</a> 与当时的工具一起维护。</p>
 <h2 id="s1">01　准备环境</h2>
 <p>从完整源码仓库根目录打开 PowerShell 7。安装 Python 3、Blender 5.3、.NET 10 SDK 和带 Windows 构建支持的 Unity。准备有权使用的 PMX 与贴图副本。原生工程、材质表、作者说明与权重保留原样。FBX 或自制模型先按<a href="../docs/roles/README.md">角色制作手册</a>检查导出、回导及同姿势对照。</p>
 <p>先用<a href="../docs/roles/%E5%88%B6%E4%BD%9C%E5%8D%A1.md">制作卡</a>确定目标身高、模型版本、表情、眼神、动态附件、雨水和交付边界。每个变体独立制作。起步页会通过 <code>new_author_copy.py</code> 验证并复制 SDK，用 <code>$sdk</code> 指代副本。不要在公共 SDK 中写入角色的 Mapping、私有 Shader 或模型文件。</p>

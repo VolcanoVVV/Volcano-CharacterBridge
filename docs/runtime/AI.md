@@ -8,6 +8,8 @@
 
 **动作变更**　先读[制作与迁移](../../SDK/Docs/Dance.md)。检查 `New-ActionPack` 输出、`ActionRegistration`、`RoleDiscovery`、`Library.CheckModule`、`Library.Merge` 和 `WheelState`。用空目录、两包同首选编号、移除、恢复与错误包并存做对照。仓库显示兼容项，不能占用玩家已有的槽位。不要用文件名猜角色，服务端不能下发执行代码。旧库保持原命名与字节，不把多项库直接改成单项名。
 
+**迁移与道具**　保留原件。先找作者清单和轨道，核对表情、道具、位移与音频的来源和权限。缺少工程先区分整库搬迁与独立转换。后者只对受支持的可信旧格式使用 `Split-LegacyActions.ps1`。不可给新包伪造 Unity 版本。道具只追 `ActionPropSource → ActionProps → PropView` 及独立 Shader。核对重复模型、曲线时间、手部挂点、隐藏、停止与释放。运行时允许降级的缺失道具在验收时仍算错误。用 `TestActionMigration.ps1` 核对内容，用 `TestActionModules.ps1 -Profiles` 核对角色范围、撤回与收藏。
+
 1. **确定对象**。记录本次请求属于纯调查、代码修改、构建、离线注册、安装或实机中的哪些。核对 `git rev-parse HEAD`、工作树、SDK 版本、已安装 DLL 与新日志时间。未授权部署不覆盖游戏。按本项目约定，进战局由玩家手动执行。
 2. **确定编译路径**。读 `SDK/Client/CharacterBridge.csproj`、`Il2Cpp.props`、`RuntimeItems.props`、`Client/IL2CPP/BridgePlugin.cs`。找到真实注册点、回调、对象、入口和恢复。不要默认复用旧 Mono 补丁，别把 interop 包装方法的实现当原生逻辑。无法解析的 ICall 要记录具体签名和替代能力，不能在每帧反复抛异常。
 3. **按第一处差异定位**。下表按问题选行。记录支持与否定两种证据，缺实机画面时不能声称视觉通过。

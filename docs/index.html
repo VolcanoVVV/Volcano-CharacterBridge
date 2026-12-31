@@ -408,7 +408,7 @@ SPT_Runtime/user/mods/CharacterBridge.Server/    公共服务器逻辑
 <tbody>
 <tr>
 <td><a href="../SDK/Tools/New-ActionPack.ps1">动作导出器</a></td>
-<td>轨道、匹配表情和显式音频组成自足文件。一个 ZIP 对应一个动作，可单独升级</td>
+<td>轨道、匹配表情、道具和显式音频组成自足文件。新导出一个 ZIP 对应一个动作。旧库原样保留或经受限的<a href="../SDK/Tools/LegacyActions/Split-LegacyActions.ps1">离线转换</a>迁移</td>
 <td>不从安装目录猜音频，不覆盖原始轨道，不把 DLL 塞进动作包</td>
 </tr>
 <tr>
@@ -429,6 +429,7 @@ SPT_Runtime/user/mods/CharacterBridge.Server/    公共服务器逻辑
 </tbody>
 </table></div>
 <p><a href="../CharacterBridge.slnx">开发解决方案</a>按 Client、Server 展示 12 个生产项目。新增本地插件同时核对 <code>RoleExtensions.txt</code>、扩展工程和解决方案中的分组，依赖检查会比对三者。打包合并的是安装布局，源码仍按进程、程序集和编译输入分开。角色自带的动作继续随角色数据装卸。独立动作放在公共服务端自己的 <code>bundles</code> 内，不改角色库。增删后重启两端，禁用 Dance 不影响角色注册。详见<a href="../SDK/Docs/Dance.md">安装、迁移与限制</a>。</p>
+<p>道具源文件的解析归 <a href="../SDK/Unity/Assets/Editor/ActionPropSource.cs">ActionPropSource</a>，道具模型、贴图、曲线的导出与回读归 <a href="../SDK/Unity/Assets/Editor/ActionProps.cs">ActionProps</a>，材质效果只改 <a href="../SDK/Unity/Assets/ActionProp.shader">ActionProp.shader</a>。展示期间由 <code>PropView</code> 生成、采样和回收道具实例。普通角色、Portrait 和服务端不需要知道道具的具体材质。旧库转换器仅在作者工作区使用，不能成为 Core、服务器或 Unity 普通导出的构建依赖。</p>
 <h3 id="architecture--6">通用、专属与私有渲染</h3>
 <ul>
 <li><strong>所有画风需要新的天空采样</strong>。客户端采样一次并定义空间、单位、缺省和失效回收。通用渲染层消费中性数据。画风按自己的响应函数着色。先用两个独立样例证明公共需求。</li>
@@ -1664,6 +1665,8 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 <p><a href="../WORKSHOP-4.1.md">4.1 工坊基线</a> 与 <code>TestWorkshopIndex.ps1</code> 以先行角色配置为样本，核对 424 个历史键。计数不表示 424 项都在当前检出中独立可用。每一项要有 <strong>声明、显示条件、持久化、读取转换、运行时消费、关闭恢复</strong> 六处证据。旧键可能被合并或改名。只有配置文件行、翻译字符串或控件截图不足以验收。</p>
 <h3 id="runtime--4">新装的舞在仓库里找不到</h3>
 <p>从<a href="../SDK/Docs/Dance.md">单动作手册</a>核对文件名和版本。沿 <code>Action bundles registered</code>、<code>Verified</code>、<code>Action library ready</code>、<code>Wheel catalog</code> 依次找首次缺失的一步。注册数按资源库计，仓库按当前角色能播放的动作计。原生角色、含专属待机的角色可以有不同结果。轮盘已分配的快捷槽与整个仓库也要分开检查。重新部署需退出两端，不能把扫描间隔当成安全热替换承诺。</p>
+<p>一次只动一支舞，备份后移出对应的 <code>.bundle</code>，重启两端。它应从当前角色的仓库消失，原槽留空。恢复相同文件并重启后，旧收藏和槽位应回到同一动作。在整库与单项之间迁移时先移出旧库，模块键改变后可能要重绑。旧库与其单项混装会造成重复或占号。</p>
+<p>人物动了但道具不见时，先查包中对应的 <code>Mesh_</code>、<code>Mat_</code> 和选配的 <code>Anim_</code>，再查 <code>PropView</code> 的挂点、手部骨骼、可见性与清理。用同角色的无道具动作做对照。只有旧库成品时，带道具的库应原样保留或从原工程导出。离线转换工具只接受指定的无道具旧格式，玩家端不用装该工具。</p>
 <h3 id="runtime--5">排查动作、镜头和装备</h3>
 <ul>
 <li><strong>检视时枪浮空。</strong> 对照原生腕、武器根、展示腕和枪的实际可见节点。原腕不动先查姿态提供者和回调命中，原腕动而展示腕不动查拷贝时机和晚写入，腕都动而道具不跟查挂点、尺度、归属与恢复。菜单、战局加载和真实玩家路径分别留证。IL2CPP 方法可能被内联或共享。找到 MenuPlayerPoser 的代理符号不能证明补丁实际执行。</li>
@@ -1872,6 +1875,33 @@ $fixture = $null
 </table></div>
 <p>性能要记录构建类型、分辨率、天气、同屏人数、冷启动与预热、帧时间分布、分配和释放。拆开渲染提交、骨架、物理和资源等待。相同条件比较，注明使用的样本和观测工具。参见<a href="../PERFORMANCE-5.0.md">现有性能记录</a>。</p>
 <h2 id="qa--8">单动作与混合安装的验收</h2>
+<p>先执行<a href="../SDK/Docs/Dance.md">独立导出与迁移回读</a>。新导出用 <code>TestActionAuthoring.ps1 -Count 254 -VerifyServer</code>。手头有旧库时用 <code>TestActionMigration.ps1</code> 将一份旧库与本批完整的独立文件放在同一 Unity 进程，按轨道逐字节比较动作与表情，核对音频元数据、位移和道具。测试会在动作开始、中间和结束时采样，检查道具挂载、隐藏与释放。旧库转换还会比对原有编码流。仅有清单和名称一致不能证明内容一致。</p>
+<p>再用 <code>TestActionModules.ps1 -Bundles $files -Profiles $profiles -TravelDirectory $travel</code> 检查同驻。<code>$files</code> 是选定的单项 bundle 路径数组，<code>$profiles</code> 是各角色骨架 JSON 路径数组，<code>$travel</code> 是可选的 CBX 目录。检查 <code>CB CATALOG</code> 中的可用数、私有数、逐项移除和恢复结果。此项使用骨架配置，没有真实面部网格。只包含形态键的动作和实际播放效果还需配套模型。</p>
+<p>完整角色检查把 <code>-Profiles</code> 换成 <code>-RoleFolders $folders</code>，使用已验证副本的各个 <code>Roles/&lt;ID&gt;</code> 目录。按需加 <code>-SharedRenderer $renderer</code>，加载本次编译的 <code>characterbridge-render.bundle</code>。Unity 同时持有展示模型、面部网格、配套动作和独立动作。核对 <code>rendererChecks</code>、<code>companionItems</code> 和每个角色的撤回记录。这一步未启动游戏或绘制游戏画面。</p>
+<p>本机五份旧库里有三项试点内容与大库重复。去重后有 95 项源工程导出和 4 项保留原编码的单项。共 99 个独立文件，94 条额外位移被识别。本批结果如下，源码检出不附带受限素材。</p>
+<div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>组合</th>
+<th>已观察结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仅三份骨架配置与 99 个独立文件</td>
+<td>达妮娅、佩丽卡各 98 项，星姐另有 1 项专属待机。共 295 次移除和恢复</td>
+</tr>
+<tr>
+<td>本批 Core 渲染包、20 份展示模型、角色自带动作与 99 个独立文件</td>
+<td>20 份渲染契约通过。佩丽卡的角色包自带待机，星姐的待机来自独立文件，两人各 99 项，其余 18 人各 98 项。共 1961 次独立动作移除和恢复</td>
+</tr>
+<tr>
+<td>同一个服务端 DLL 配合上述角色与独立动作</td>
+<td>5.0.0 与 5.0.1 隔离服分别登记 20 个角色和 99 项独立动作并正常退出。资源与注册检查覆盖 101 个角色资源包、60 张缩略图和 40 个报价，113 套原服装不变</td>
+</tr>
+</tbody>
+</table></div>
+<p>独立执行 <code>TestRegistration5.ps1</code> 和 <code>TestActionModules.ps1</code> 时，测试项目与其引用会编译到当次 <code>harness/</code>。避免不含 Unity 资源的验证 DLL 覆盖交付构建。<code>Build.ps1</code> 的 <code>-UseBuiltClient</code> 是内部调用，检查的是刚构建的 Core 与 Dance。交付前核对成品内的 DLL 摘要，不能仅凭版本号或某次 <code>bin/</code> 里的文件判断。</p>
 <p><code>$archives</code> 应指向有校验表的角色 ZIP 目录，<code>$modules</code> 指向所选动作目录。以下命令在独立副本启动监听本机的测试服，由探针在启动验证后正常停止，不应指向活动安装的用户数据目录。</p>
 <pre><code class="language-powershell">$files = @(Get-ChildItem -LiteralPath $modules -File -Filter '*.bundle' | ForEach-Object FullName)
 ./SDK/TestRegistration.ps1 -Archives $archives -Role Perlica,Daniya -ActionBundles $files -KeepTest
@@ -3123,6 +3153,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 <p><a href="#runtime">机制和症状</a> · <a href="#architecture-ai">改动边界</a> · <a href="#qa-ai">交付证据</a></p>
 <p>查路径先看<a href="#architecture">安装树</a>。扩展、Dance 与卡片分别归客户端核心目录下的 <code>Roles</code>、<code>Dance</code>、<code>Portraits</code>。加载器递归扫描，双份 GUID 先查新旧目录并存。旧角色 ZIP 只能用 <code>-DataOnly</code> 读取数据和卡片，不把旧 DLL 导入安装或标记为通过发行校验。角色导出使用专用 Unity 副本，验证导出后 <code>-SkipUnity</code> 仍可复用同一份输入。</p>
 <p><strong>动作变更</strong>　先读<a href="../SDK/Docs/Dance.md">制作与迁移</a>。检查 <code>New-ActionPack</code> 输出、<code>ActionRegistration</code>、<code>RoleDiscovery</code>、<code>Library.CheckModule</code>、<code>Library.Merge</code> 和 <code>WheelState</code>。用空目录、两包同首选编号、移除、恢复与错误包并存做对照。仓库显示兼容项，不能占用玩家已有的槽位。不要用文件名猜角色，服务端不能下发执行代码。旧库保持原命名与字节，不把多项库直接改成单项名。</p>
+<p><strong>迁移与道具</strong>　保留原件。先找作者清单和轨道，核对表情、道具、位移与音频的来源和权限。缺少工程先区分整库搬迁与独立转换。后者只对受支持的可信旧格式使用 <code>Split-LegacyActions.ps1</code>。不可给新包伪造 Unity 版本。道具只追 <code>ActionPropSource → ActionProps → PropView</code> 及独立 Shader。核对重复模型、曲线时间、手部挂点、隐藏、停止与释放。运行时允许降级的缺失道具在验收时仍算错误。用 <code>TestActionMigration.ps1</code> 核对内容，用 <code>TestActionModules.ps1 -Profiles</code> 核对角色范围、撤回与收藏。</p>
 <ol>
 <li><strong>确定对象</strong>。记录本次请求属于纯调查、代码修改、构建、离线注册、安装或实机中的哪些。核对 <code>git rev-parse HEAD</code>、工作树、SDK 版本、已安装 DLL 与新日志时间。未授权部署不覆盖游戏。按本项目约定，进战局由玩家手动执行。</li>
 <li><strong>确定编译路径</strong>。读 <code>SDK/Client/CharacterBridge.csproj</code>、<code>Il2Cpp.props</code>、<code>RuntimeItems.props</code>、<code>Client/IL2CPP/BridgePlugin.cs</code>。找到真实注册点、回调、对象、入口和恢复。不要默认复用旧 Mono 补丁，别把 interop 包装方法的实现当原生逻辑。无法解析的 ICall 要记录具体签名和替代能力，不能在每帧反复抛异常。</li>
@@ -3193,6 +3224,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 <h2 id="qa-ai--3">单项动作与发布分级</h2>
 <p><code>-Unified</code> 应同时记录成品比对和 <code>DISCOVERY PASS</code>。加载器检查在临时目录读取 DLL 元数据，未启动游戏。核对干净安装与旧布局升级的两份实机证据时，确认加载地址、文件摘要、插件标识和数量与构建一致。</p>
 <p>单项构建先跑 <code>TestActionAuthoring.ps1 -VerifyServer</code>，有角色包的副本再用 <code>TestRegistration.ps1 -ActionBundles</code> 验启动后逐键登记。核对同名同号、下架空位、还原、私有待机和卸载。记录资源库数和可播放条目数。实机操作只在授权范围内进行。按<a href="#qa">分级表</a>分别判断作者工具、客户端和服务端。将本次证据、历史结果和未测项分开，不能从主线可见或构建通过直接推导可发 Beta 或正式版。</p>
+<p>迁移时一份旧库对应一个 <code>TestActionMigration.ps1</code> 结果。先确认原件不变，再按<a href="#qa">单动作验收</a>检查轨道、身份、道具、位移、音频和依赖。旧格式独立文件加 <code>-LegacySingles</code>。按内容去重后再将目标组合交给 <code>TestActionModules.ps1</code>。<code>-Profiles</code> 只检查骨架，<code>-RoleFolders</code> 使用完整角色和自带动作，后者可加 <code>-SharedRenderer</code>。核对 <code>available</code>、<code>private</code>、<code>companionItems</code>、<code>removalChecks</code> 和 <code>restoredTravel</code>。区分真实输入数与测试脚本额外注入的碰撞和错误样本数。交叉验证先比对成品 DLL 摘要，再检查测试前后的构建输出未被覆盖。</p>
 <h2 id="qa-ai--4">可粘贴的交付记录</h2>
 <pre><code class="language-text">范围 / 版本 / 源码提交 / 工作树差异
 待测组件、路径摘要与外部输入

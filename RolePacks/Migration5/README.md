@@ -23,6 +23,8 @@
 
 先设置 `CB_GAME` 为 5.0 根目录，`CB_UNITY` 为编辑器可执行文件，`CB_LEGACY_ROLES` 为 4.1 的 `SPT_Runtime/user/mods/CharacterBridge.Server/Roles`，`CB_PILOT_ROLES` 为最初 5.0 的同名目录或其受保护备份。两个先行工程需要保留原来的 `role-bundles.sha256`、配方和 Unity 输入。首次导入会检查收据。避免用后续实验包充当先行基准。
 
+下例 `$shared` 沿用该批历史安装路径。已迁移到统一目录时，改指向对应的原始 `cb-actions-pilot-common.bundle` 备份或共享服务端内的同名整库。复验时直接读取该文件，无需在活动服务端重新安装旧模组。当前单支导出与旧库升级见[动作手册](../../SDK/Docs/Dance.md)。
+
 ```powershell
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path './Volcano-CharacterBridge').Path

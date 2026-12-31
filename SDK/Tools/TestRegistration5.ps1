@@ -15,10 +15,6 @@ $runtime = Join-Path $GameDir 'SPT_Runtime'
 if (!$ReferenceGameDir) { $ReferenceGameDir = $GameDir }
 $ReferenceGameDir = (Resolve-Path -LiteralPath $ReferenceGameDir).Path
 Assert-CbSptTestPair -GameDir $GameDir -ReferenceGameDir $ReferenceGameDir
-$tests = "$sdk/Tests/Registration"
-& dotnet build "$tests/RegistrationTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$ReferenceGameDir"
-if ($LASTEXITCODE) { throw 'Server or registration test build failed' }
-
 . "$PSScriptRoot/WorkspaceCleanup.ps1"
 Assert-CbPlainPath $sdk -IgnorePins
 if (Test-Path -LiteralPath "$sdk/Build") { Assert-CbPlainPath "$sdk/Build" -IgnorePins }
@@ -28,7 +24,12 @@ New-Item -ItemType Directory -Path $fixture | Out-Null
 New-Item -ItemType File -Path "$fixture/.cb-fixture" | Out-Null
 New-Item -ItemType Directory -Path $mod | Out-Null
 Write-Host "Isolated fixture $fixture"
-Copy-Item -LiteralPath "$sdk/SharedServer/bin/Release/net10.0/CharacterBridge.Server.dll" -Destination $mod
+# Registration can run without ClientResources or against a different SPT
+# patch. Its ProjectReferences must never replace a built release candidate.
+$harness = "$fixture/harness"
+& dotnet build "$sdk/Tests/Registration/RegistrationTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$ReferenceGameDir" --artifacts-path $harness
+if ($LASTEXITCODE) { throw 'Server or registration test build failed' }
+Copy-Item -LiteralPath "$harness/bin/CharacterBridge.Server/release/CharacterBridge.Server.dll" -Destination $mod
 . "$PSScriptRoot/RoleArchiveChecks.ps1"
 $checks = @(Get-Content -LiteralPath "$Archives/SHA256SUMS.txt")
 foreach ($id in $Roles) {
@@ -56,13 +57,13 @@ foreach ($id in $Roles) {
         }
     } finally { $zip.Dispose() }
 }
-& dotnet "$tests/bin/Release/net10.0/RegistrationTests.dll" $runtime $fixture @Roles 2>&1 |
+& dotnet "$harness/bin/RegistrationTests/release/RegistrationTests.dll" $runtime $fixture @Roles 2>&1 |
     Tee-Object -FilePath "$fixture/registration.log"
 if ($LASTEXITCODE) { throw "Registration failed: $fixture" }
 $client = "$sdk/Tests/IL2CPP"
-& dotnet build "$client/ClientLifecycleTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$ReferenceGameDir"
+& dotnet build "$client/ClientLifecycleTests.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$ReferenceGameDir" --artifacts-path $harness
 if ($LASTEXITCODE) { throw 'Client discovery test build failed' }
-& dotnet "$client/bin/Release/net10.0/ClientLifecycleTests.dll" $GameDir $fixture 2>&1 |
+& dotnet "$harness/bin/ClientLifecycleTests/release/ClientLifecycleTests.dll" $GameDir $fixture 2>&1 |
     Tee-Object -FilePath "$fixture/discovery.log"
 if ($LASTEXITCODE) { throw "Client discovery failed: $fixture" }
 if ($null -ne $Result) { $Result.Value = $fixture }

@@ -23,6 +23,8 @@
 
 单项构建先跑 `TestActionAuthoring.ps1 -VerifyServer`，有角色包的副本再用 `TestRegistration.ps1 -ActionBundles` 验启动后逐键登记。核对同名同号、下架空位、还原、私有待机和卸载。记录资源库数和可播放条目数。实机操作只在授权范围内进行。按[分级表](README.md)分别判断作者工具、客户端和服务端。将本次证据、历史结果和未测项分开，不能从主线可见或构建通过直接推导可发 Beta 或正式版。
 
+迁移时一份旧库对应一个 `TestActionMigration.ps1` 结果。先确认原件不变，再按[单动作验收](README.md)检查轨道、身份、道具、位移、音频和依赖。旧格式独立文件加 `-LegacySingles`。按内容去重后再将目标组合交给 `TestActionModules.ps1`。`-Profiles` 只检查骨架，`-RoleFolders` 使用完整角色和自带动作，后者可加 `-SharedRenderer`。核对 `available`、`private`、`companionItems`、`removalChecks` 和 `restoredTravel`。区分真实输入数与测试脚本额外注入的碰撞和错误样本数。交叉验证先比对成品 DLL 摘要，再检查测试前后的构建输出未被覆盖。
+
 ## 可粘贴的交付记录
 
 ```text

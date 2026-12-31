@@ -54,6 +54,38 @@ if($UseBuiltBundle){
      [string]::IsNullOrWhiteSpace($row.clip) -or !$clips.Add($row.clip)){throw '动作编号或轨道标识无效或重复'}
   if($ActionId -and $ActionId -ne $row.id){continue}
   $names+=('dance-{0}-{1:D3}.bundle' -f $Pack,$row.id)
+  if($null -ne $row.props){
+   if($row.props -isnot [array] -or $row.props.Count -gt 12){throw '道具列表最多允许 12 项'}
+   $propIds=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+   foreach($prop in $row.props){
+    foreach($token in $prop.key,$prop.model){
+     if($token -isnot [string] -or $token -cnotmatch '\A[A-Za-z0-9_-]{1,96}\z' -or $token -match '^(con|prn|aux|nul|com[1-9]|lpt[1-9])$'){
+      throw '道具标识或模型名无效'
+     }
+    }
+    if(!$propIds.Add($prop.key) -or $prop.mount -isnot [string] -or $prop.mount -cnotin 'scene','floor','hand_l','hand_r','hands'){
+     throw '道具标识重复或挂点无效'
+    }
+    if($prop.parents -isnot [array] -or $prop.parents.Count -gt 256 -or ($prop.mount -ceq 'hands' -and $prop.parents.Count -lt 10)){
+     throw '道具需提供有效的 parents 数组，双手挂点需包含关节 8 和 9'
+    }
+    foreach($joint in $prop.parents){
+     if(($joint -isnot [long] -and $joint -isnot [int]) -or $joint -lt -1 -or $joint -ge $prop.parents.Count){
+      throw '道具父级必须是有效的整数索引或 -1'
+     }
+    }
+    if($null -ne $prop.animated -and $prop.animated -isnot [bool]){throw '道具 animated 需使用布尔值'}
+    if($null -ne $prop.textures -and ($prop.textures -isnot [array] -or $prop.textures.Count -gt 11)){throw '道具贴图列表最多允许 11 张'}
+    foreach($png in $prop.textures){
+     if($png -isnot [string] -or $png -cnotmatch '\A[A-Za-z0-9_-]+_(D|CL|N|E|S|M|CS|DFL|DFLC|STT|Highlight|FX)\.png\z' -or $png.Length -gt 128){
+      throw '道具贴图必须是 Props 直属的带有槽位后缀的 PNG 文件'
+     }
+     Assert-CbPlainPath "$src/Props/$png" -IgnorePins
+    }
+    Assert-CbPlainPath "$src/Props/$($prop.model).meshdata" -IgnorePins
+    if($prop.animated){Assert-CbPlainPath "$src/Props/$($prop.key).curves" -IgnorePins}
+   }
+  }
   foreach($file in $row.audio,$row.intro){
    if([string]::IsNullOrWhiteSpace($file)){continue}
    if($file -ne [IO.Path]::GetFileName($file) -or $file -notmatch '\.(wav|ogg)$' -or $file.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0){

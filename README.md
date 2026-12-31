@@ -44,7 +44,7 @@ CharacterBridge 将 SPT 的原生动作映射到独立的角色展示骨架，�
 
 安装一次共享服务端 2.1.0 和同版客户端 Core、API、Dance。关闭两端，将取得的单支动作 ZIP 解压到测试游戏根目录。服务端只增加 `SPT_Runtime/user/mods/CharacterBridge.Server/bundles/characterbridge/actions/dance-<标识>-<编号>.bundle`，许可随包保留。重启两端，按住 N 点 R 查看兼容动作。无需再创建一组顶层 CB-Actions 目录。下架前备份并移出该文件，其他作品可保留。
 
-作者有一份多动作源清单时，执行 `./SDK/Tools/New-ActionPack.ps1 -Pack studio -SourceDirectory $src -ActionId 11` 可独立重建第 11 号，省略 `-ActionId` 则每项各导出一个 ZIP。旧二进制库可整体迁入，逐项重建需要原始轨道。见[动作手册](SDK/Docs/Dance.md)。
+作者有一份多动作源清单时，执行 `./SDK/Tools/New-ActionPack.ps1 -Pack studio -SourceDirectory $src -ActionId 11` 可独立重建第 11 号，省略 `-ActionId` 则每项各导出一个 ZIP。轨道、表情、道具与选配音频随单项保存。只有旧成品时可原样迁入整库，符合特定格式的 Unity 2022 旧库也能离线拆分。原库与拆出的模块不可并装。详见[动作手册](SDK/Docs/Dance.md)。
 
 ## 使用与限制
 

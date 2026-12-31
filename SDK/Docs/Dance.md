@@ -52,9 +52,37 @@ $src = 'D:\MyMoves\studio'
 ```
 
 - 编号范围 1 至 254，单份清单内编号和轨道名分别唯一。0 留给停止。优先从 10 起找空号，保留原作品编号。旧 SideBeat 已退役。
-- 一份轨道文件可以包含多个记录。导出时按轨道取出原始样本，并带上同名加 `_Face` 的匹配表情。两者帧数和时长应一致，表情通道以 `_pose` 结尾，权重 0 至 100。可选 `audio` 与 `intro` 必须指向自有或有权分发的 `Audio/` 直属 WAV 或 OGG。未指定就不带声音。道具依赖须使用支持道具的角色导出路径。
+- 一份轨道文件可以包含多个记录。导出时按轨道取出原始样本，并带上同名加 `_Face` 的匹配表情。两者帧数和时长应一致，表情通道以 `_pose` 结尾，权重 0 至 100。可选 `audio` 与 `intro` 必须指向自有或有权分发的 `Audio/` 直属 WAV 或 OGG。未指定就不带声音。动作自己的道具用下文的 `props` 描述。
 - 普通动作对骨架兼容的角色共享，纯表情需要可映射的形态键。私有待机以 `characterIdle` 或约定的待机名识别，`profile` 填实际角色 ID。普通动作与待机可在一个作者清单中共存。私有待机只对指定角色显示。
 - 每轮独立输出至 `SDK/Build/Books/<slug>/<批次>/`，包含 `Modules/`、同名 ZIP、`SHA256SUMS.txt` 与构建日志。Unity 逐包回读，检查无外部依赖、单项清单、通道和原始字节。改编号、包标识或轨道名会影响已保存的绑定。
+
+## 在一支舞里带道具
+
+下面是一条替换 `items` 中单个元素的示例。准备好轨道 `First`、`Props/lantern.meshdata` 和 `Props/lantern_D.png`。删去 `props` 就能单独测试动作。加入 `animated: true` 时再提供 `Props/left_lantern.curves`。
+
+```json
+{
+  "id": 11, "name": "提灯", "clip": "First", "icon": "dance",
+  "props": [
+    {"key": "left_lantern", "model": "lantern", "mount": "hand_l",
+     "parents": [], "textures": ["lantern_D.png"], "animated": false}
+  ]
+}
+```
+
+| 字段 | 约束与用途 |
+|---|---|
+| `key` 与 `model` | 每项动作最多 12 个道具。用 1 至 96 位英文字母、数字、下划线或连字符，避开设备名。实例键在该动作中忽略大小写唯一。复用同一模型时拼写、父级表和纹理集合必须一致，曲线可各自不同 |
+| `mount` 与 `parents` | 可选 `hand_l`、`hand_r`、`scene`、`floor` 或 `hands`。双手挂点使用关节 8 和 9。零起始的父级表最多 256 项，根填 -1，禁止环。没有关节填空数组 |
+| `textures` | 最多 11 个直属 PNG 文件名，不带路径。后缀 `_D` 和 `_CL` 二选一，其他槽为 `_N`、`_E`、`_S`、`_M`、`_CS`、`_DFL`、`_DFLC`、`_STT`、`_Highlight`、`_FX`。同槽只能出现一次。导入固定为 2D，最长边上限 1024。主色和发光使用 sRGB |
+| `animated` | 布尔值。开启时按实例键读曲线。网格始终按模型名读取。缺文件、骨骼数不符、槽冲突或回读时丢失道具都会中止导出 |
+
+这套中间格式使用小端序，整数和浮点各四字节，轴与通道类型各一字节。自制转换器可对照[读取器](../Unity/Assets/Editor/ActionPropSource.cs)和[最小测试](../Tests/Dance27/ActionPropSourceTests.cs)。
+
+- `.meshdata` 依次为顶点数、三角形索引总数、蒙皮关节数。逐顶点写位置 3、法线 3 和 UV 2 个浮点。有蒙皮时每点追加四个有效关节索引和四个非负归一化权重。末尾是全部三角形索引和每个关节 16 个浮点的 Unity 列主序绑定矩阵。静态网格关节数填 0。
+- `.curves` 先写通道数。每个通道写关节索引（-1 表示 origin）、ASCII 字符 `p`、`q` 或 `s`、轴索引（xyzw 从 0 起，仅四元数允许 w）、关键帧数和一系列秒数与值。时间在 0 到 120 秒内严格递增，每通道 1 至 7201 帧。拒绝非有限值、重复通道和尾部多余字节。
+
+[导出器](../Unity/Assets/Editor/ActionProps.cs)与[道具 Shader](../Unity/Assets/ActionProp.shader)仅服务单个动作。请在该处处理材质槽，在 Dance 的 `PropView` 检查挂载、采样与退出回收。角色 Portrait、角色专属画风和 Core 均无需修改。
 
 ## 迁移 5.0 测试目录里的旧动作库
 
@@ -64,7 +92,21 @@ $src = 'D:\MyMoves\studio'
 ./SDK/Tools/New-ActionPack.ps1 -Pack studio -UseBuiltBundle -BuiltBundle 'D:\MyMoves\cb-actions-studio.bundle'
 ```
 
-逐份核对原件与输出 `Modules/` 的 SHA-256。移出已迁移的旧顶层模组后再装新 ZIP，避免同一资源键登记两次。既有库按原字节整体保留，兼容此命名的 Unity 6000.5.7f1 和 2022.3.43f1 文件头。实际内容还要通过客户端回读。只有重新取得原始清单、轨道与相应授权素材后，才能用上面的单项导出流程拆成独立动作。不要将旧库改名为 `dance-*.bundle`，不要复用旧 DLL。切回旧安装时移出本次新增模块并恢复原服务端、原插件和配置。
+`-UseBuiltBundle` 会原样保留整库。逐份核对原件与输出 `Modules/` 的 SHA-256。兼容此命名的 Unity 6000.5.7f1 和 2022.3.43f1 文件头，实际内容仍需回读。需要独立装卸时，优先用原清单、轨道和授权素材按前文重新导出。迁移前先对比不同库里同一个动作的编号、轨道、表情和附属资源。确认重复才选一个保留。
+
+**只有旧成品时**，有一条范围很窄的[离线转换路径](../Tools/LegacyActions/Split-LegacyActions.ps1)。只用于可信且有权处理的 Unity 2022.3.43f1 Windows 通用动作库。要求标识至多 44 个字符、原件至多 64 MiB、包含类型树、一个 CAB 和一条资源流。容器必须为平铺结构，仅含 AssetBundle、TextAsset 和 AudioClip，每份轨道文件仅一条 TCB1，每项绑定已有音频。带道具、外部依赖、私有待机或其他格式时保留整库，或回到原工程重新导出。
+
+准备 .NET 10、Unity 6000.5.7f1 和本地 WTT SDK 中的 `Packages/ca.bushtail.tarkov-asset-bundle-dumper/Editor/bushtail/Dependencies/BundleDumper.AssetsTools.NET.dll`。该可选工具只接受版本 3.0.0.0、SHA-256 为 `1DD19400A1E0FB2AB1C743FAAE86D515ABE6AC52E488555B01FF8235BBCD408F` 的副本。不要替换成同名近似库或跳过校验。玩家、正常导出和公共服务端均不依赖它。
+
+```powershell
+$old = 'D:\MyMoves\cb-actions-studio.bundle'
+$tools = Join-Path $wttProject 'Packages/ca.bushtail.tarkov-asset-bundle-dumper/Editor/bushtail/Dependencies/BundleDumper.AssetsTools.NET.dll'
+./SDK/Tools/LegacyActions/Split-LegacyActions.ps1 -LegacyBundle $old -BundleTools $tools
+```
+
+将 `$wttProject` 设为本地 WTT 的 Unity 工程根。工具在 `SDK/Build/Split-*/` 中按引用提取每项依赖，重排偏移与索引，核对轨道和编码流字节，另启 Unity 6 对照旧库。通过后只取该批 `Packages/` 下的 ZIP，核对 `SHA256SUMS.txt`。`cb-actions-studio-011.bundle` 仍标记原 Unity 版本，每个文件只有一项。不要分发工作目录、外部工具或无再分发许可的内容。
+
+**升级前**备份旧轮盘与模组，把对应旧顶层模组和已迁移的整库移到扫描范围外。整库和它拆出的独立动作不可并装。不要将旧库改名为 `dance-*.bundle`，不要复用旧 DLL。拆分会产生新模块键，旧槽位和收藏可能需要在 N + R 中重绑。切回旧安装时先移出本次新增模块，再恢复原服务端、原插件和配置。
 
 ## 如何定位动作未出现
 
@@ -80,4 +122,23 @@ $src = 'D:\MyMoves\studio'
 
 ## 独立回归
 
-`./SDK/Tools/TestActionAuthoring.ps1` 用中性测试轨道验证导出、配套表情、单项重建和非法输入。使用 `-Count 254` 验证作者清单上限。添加 `-VerifyServer` 会运行 SPT 5 组件与客户端清单检查，需要 `CB_GAME` 和 .NET 10。真实隔离服启动、客户端画面和回退另验，详见[验收手册](../../docs/qa/README.md)。
+`./SDK/Tools/TestActionAuthoring.ps1` 用中性测试轨道验证导出、配套表情、道具、单项重建和非法输入。使用 `-Count 254` 验证作者清单上限。添加 `-VerifyServer` 会运行 SPT 5 组件与客户端清单检查，需要 `CB_GAME` 和 .NET 10。
+
+有可信的成品时，用 `TestActionMigration.ps1` 比较旧库和从它导出的完整一组模块。`TestActionModules.ps1` 接收选定的单项文件路径数组和角色配置 JSON 文件路径数组，检查同驻、可见范围和逐项撤回。没有 CBX 时省略 `-TravelDirectory`。
+
+```powershell
+./SDK/Tools/TestActionMigration.ps1 -LegacyBundle $old -ModuleDirectory $modules -TravelDirectory $travel
+$files = @(Get-ChildItem -LiteralPath $modules -File -Filter '*.bundle' | ForEach-Object FullName)
+./SDK/Tools/TestActionModules.ps1 -Bundles $files -Profiles $profiles -TravelDirectory $travel
+```
+
+转换工具已对旧格式的独立文件自动执行 `-LegacySingles` 对照。手动重验此类文件时带同一参数。
+
+只有骨架 JSON 时，以上测试无法判定纯表情动作。已有可信的角色测试副本时，把 `-Profiles` 换成 `-RoleFolders`，传入各个 `Roles/<ID>` 的目录路径。它会同时回读展示模型、面部网格、内置轨道和角色自己的动作库。可再用 `-SharedRenderer` 指向本批 Core 构建输出中的 `characterbridge-render.bundle` 核对材质契约。
+
+```powershell
+$folders = @(Get-ChildItem -LiteralPath $rolesDirectory -Directory | ForEach-Object FullName)
+./SDK/Tools/TestActionModules.ps1 -Bundles $files -RoleFolders $folders -SharedRenderer $renderer -TravelDirectory $travel
+```
+
+`available` 包含一并带入的角色动作，`companionItems` 单列这些动作。`removalChecks` 仅统计本次传入且该角色能用的独立动作。真实隔离服启动、客户端画面和回退另验，详见[验收手册](../../docs/qa/README.md)。

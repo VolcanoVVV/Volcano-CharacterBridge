@@ -122,6 +122,22 @@ $fixture = $null
 
 ## 单动作与混合安装的验收
 
+先执行[独立导出与迁移回读](../../SDK/Docs/Dance.md)。新导出用 `TestActionAuthoring.ps1 -Count 254 -VerifyServer`。手头有旧库时用 `TestActionMigration.ps1` 将一份旧库与本批完整的独立文件放在同一 Unity 进程，按轨道逐字节比较动作与表情，核对音频元数据、位移和道具。测试会在动作开始、中间和结束时采样，检查道具挂载、隐藏与释放。旧库转换还会比对原有编码流。仅有清单和名称一致不能证明内容一致。
+
+再用 `TestActionModules.ps1 -Bundles $files -Profiles $profiles -TravelDirectory $travel` 检查同驻。`$files` 是选定的单项 bundle 路径数组，`$profiles` 是各角色骨架 JSON 路径数组，`$travel` 是可选的 CBX 目录。检查 `CB CATALOG` 中的可用数、私有数、逐项移除和恢复结果。此项使用骨架配置，没有真实面部网格。只包含形态键的动作和实际播放效果还需配套模型。
+
+完整角色检查把 `-Profiles` 换成 `-RoleFolders $folders`，使用已验证副本的各个 `Roles/<ID>` 目录。按需加 `-SharedRenderer $renderer`，加载本次编译的 `characterbridge-render.bundle`。Unity 同时持有展示模型、面部网格、配套动作和独立动作。核对 `rendererChecks`、`companionItems` 和每个角色的撤回记录。这一步未启动游戏或绘制游戏画面。
+
+本机五份旧库里有三项试点内容与大库重复。去重后有 95 项源工程导出和 4 项保留原编码的单项。共 99 个独立文件，94 条额外位移被识别。本批结果如下，源码检出不附带受限素材。
+
+| 组合 | 已观察结果 |
+|---|---|
+| 仅三份骨架配置与 99 个独立文件 | 达妮娅、佩丽卡各 98 项，星姐另有 1 项专属待机。共 295 次移除和恢复 |
+| 本批 Core 渲染包、20 份展示模型、角色自带动作与 99 个独立文件 | 20 份渲染契约通过。佩丽卡的角色包自带待机，星姐的待机来自独立文件，两人各 99 项，其余 18 人各 98 项。共 1961 次独立动作移除和恢复 |
+| 同一个服务端 DLL 配合上述角色与独立动作 | 5.0.0 与 5.0.1 隔离服分别登记 20 个角色和 99 项独立动作并正常退出。资源与注册检查覆盖 101 个角色资源包、60 张缩略图和 40 个报价，113 套原服装不变 |
+
+独立执行 `TestRegistration5.ps1` 和 `TestActionModules.ps1` 时，测试项目与其引用会编译到当次 `harness/`。避免不含 Unity 资源的验证 DLL 覆盖交付构建。`Build.ps1` 的 `-UseBuiltClient` 是内部调用，检查的是刚构建的 Core 与 Dance。交付前核对成品内的 DLL 摘要，不能仅凭版本号或某次 `bin/` 里的文件判断。
+
 `$archives` 应指向有校验表的角色 ZIP 目录，`$modules` 指向所选动作目录。以下命令在独立副本启动监听本机的测试服，由探针在启动验证后正常停止，不应指向活动安装的用户数据目录。
 
 ```powershell
