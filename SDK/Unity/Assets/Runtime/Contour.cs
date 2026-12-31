@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Composite=CharacterBridge.PortraitContract.Blend;
 
 namespace CharacterBridge {
 public sealed partial class Portrait {

@@ -685,9 +685,42 @@ $audit.Modules | Select-Object Assembly, Compiled, SymbolDocuments, InternalRefe
 <p>工具只验证受检配置。它会核对已登记角色项目集合、程序集身份、引用方向、源码归属、重复编译和已知可选依赖。先干净构建，避免旧 DLL 混入。变更行扫描另见 <a href="tools/review_boundaries.py">review_boundaries.py</a>。发现新例外时先记录责任人、理由、触发条件和非目标对照，再决定是否调整边界。<strong>不要为消除报警删除旧资源回退。</strong></p>
 </article>
 <article data-group="human" id="change" tabindex="-1" aria-label="变更与回退卡"><div class="chapter"><span>开发者　/　04</span><a href="architecture/%E5%8F%98%E6%9B%B4%E5%8D%A1.md">Markdown 源文件 ↗</a></div>
-<h1>一次修改的边界与交接卡</h1><nav class="outline" aria-label="本章小节"><a href="#change--1">用实际差异检查责任层</a><a href="#change--2">例一 · 一副手套只在某一件外套里穿模</a><a href="#change--3">例二 · 同游戏的两人都需要新的发丝高光</a><a href="#change--4">例三 · 所有人的新相机都拿不到场景受光</a></nav>
+<h1>一次修改的边界与交接卡</h1><nav class="outline" aria-label="本章小节"><a href="#change--1">5.0 首轮解耦约定</a><a href="#change--2">通用记录</a><a href="#change--3">用实际差异检查责任层</a><a href="#change--4">例一 · 一副手套只在某一件外套里穿模</a><a href="#change--5">例二 · 同游戏的两人都需要新的发丝高光</a><a href="#change--6">例三 · 所有人的新相机都拿不到场景受光</a></nav>
 <p><a href="#architecture">模块界限</a> · <a href="#architecture-ai">AI 路由</a> · <a href="#qa">测试选取</a></p>
 <p>可在任务记录或代码评审中复制下表。小修用一段话说明即可。新角色还需<a href="#options">角色制作卡</a>。</p>
+<h2 id="change--1">5.0 首轮解耦约定</h2>
+<div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>生产者 → 消费者</th>
+<th>缺省与回退</th>
+<th>核验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>导出器和 Portrait 材质 → 渲染器</td>
+<td>新包显式声明合成能力。只有无声明、无标签的旧包才查历史映射。未知合成保持私有，冲突拒绝绑定</td>
+<td>新旧包、重新打包、错误 Pass、未知标签、两种相机和多角色</td>
+</tr>
+<tr>
+<td>画风目录 → 编译器 → 公共着色</td>
+<td>按选中画风引入局部实现，缺省保留通用路径，冻结宿主不变</td>
+<td>改动一个画风，核对另一画风依赖、Toon、Portrait 和未选中路径</td>
+</tr>
+<tr>
+<td>本机扩展 → 核心</td>
+<td>保留旧插件二进制入口和无扩展行为，按所有者注销，服务端不指定代码</td>
+<td>旧插件、新插件、重复与卸载、缺失和错误依赖</td>
+</tr>
+<tr>
+<td>制作工具 → 共享服务端 → 可选 Dance</td>
+<td>客户端归入 CharacterBridge，动作按资源登记。没有动作或移除 Dance 时核心照常工作</td>
+<td>新建、增添、移除、旧包、冲突、停舞与恢复</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="change--2">通用记录</h2>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -742,18 +775,18 @@ $audit.Modules | Select-Object Assembly, Compiled, SymbolDocuments, InternalRefe
 </tr>
 </tbody>
 </table></div>
-<h2 id="change--1">用实际差异检查责任层</h2>
+<h2 id="change--3">用实际差异检查责任层</h2>
 <p>在目标 5.0 Git 根运行<a href="tools/review_boundaries.py">只读检查</a>。第一条比较工作树与 HEAD，含对应目录下未忽略的新源码。第二条只看暂存，适合有多人未完成改动的工作区。</p>
 <pre><code class="language-powershell">python -B -X utf8 docs/tools/review_boundaries.py
 python -B -X utf8 docs/tools/review_boundaries.py --staged --role Nova01
 </code></pre>
 <p>它从迁移清单、本地扩展表和显式传入的 ID 找线索。输出模块计数与待审行号。<code>ROLE</code> 查共享逻辑硬写角色或两个扩展相互依赖，<code>ADAPTER</code> 查第三方接入，<code>DEPENDENCY</code> 查制作目录和本地插件硬依赖，<code>HOST</code> 查服务端或 API 引入客户端实现，<code>GAME</code> 和 <code>PRIVATE</code> 查错误引用，<code>HOST-LOCK</code> 提醒宿主快照变化。</p>
 <p>这是对已登记源码路径、新增文本行和宿主目录的辅助检查。即使有提示也不会修改代码或阻止提交。删除的逻辑、其他目录、无标识的常量、别名、生成依赖、运行时资源交换仍需人工和隔离试验。合法迁移键、通用角色发现和注释可能命中，先查上下文。以 <code>git diff</code> 对照 <a href="#architecture">模块界限</a>，看是否确实跨到错误的层。</p>
-<h2 id="change--2">例一 · 一副手套只在某一件外套里穿模</h2>
+<h2 id="change--4">例一 · 一副手套只在某一件外套里穿模</h2>
 <p>先用同一动作对照其他衣服，查原手流、袖口分件、权重和接触设置。若只涉及这件外套，修相应配方或该角色的局部接触模块。禁改通用手长、公共握持倍率和所有角色的骨号。对照另一套装、另一个人和退出动作，核对手部比例和恢复。撤回时恢复该角色上一版的整套依赖。</p>
-<h2 id="change--3">例二 · 同游戏的两人都需要新的发丝高光</h2>
+<h2 id="change--5">例二 · 同游戏的两人都需要新的发丝高光</h2>
 <p>先确认实际画风、材质类型和输入通道一致。角色负责提供发丝区域，游戏画风模块使用已有中性光照输入计算高光。另一款游戏的依赖与固定帧应保持不变。缺少贴图时取旧值。若需要新增公共输入，另列生产者、缺省与版本安排，不能把该游戏的高光公式放进公共宿主。</p>
-<h2 id="change--4">例三 · 所有人的新相机都拿不到场景受光</h2>
+<h2 id="change--6">例三 · 所有人的新相机都拿不到场景受光</h2>
 <p>先区分相机未被识别、环境未采集、材质没有消费和回调时序。若证据指向通用相机生命周期，客户端负责注册、新旧相机切换、解绑与状态恢复，保留画风和角色输入。用世界相机、菜单相机、无角色原版、切图和禁用后对照。即使角色恢复亮度，背景物件消失也必须另立验证项。</p>
 </article>
 <article data-group="human" id="roles" tabindex="-1" aria-label="制作第一个角色"><div class="chapter"><span>开发者　/　05</span><a href="roles/README.md">Markdown 源文件 ↗</a></div>
@@ -1370,10 +1403,44 @@ $hash = (Get-FileHash -LiteralPath &quot;$archives/$id.zip&quot;).Hash
 <p><strong>只有某画风发黑。</strong> 同机位比较关闭环境响应、关闭专属材质、原版场景和另一画风。检查实际包的 renderer、槽位、脸影输入与合成。若舞蹈时亮而普通第三人称暗，另查摄影棚覆盖和世界响应。若身后布景消失，在角色隐藏时复测相机可见集。不得给共用光照添加某角色补亮条件。</p>
 </article>
 <article data-group="human" id="shaders" tabindex="-1" aria-label="开发独立画风"><div class="chapter"><span>开发者　/　08</span><a href="shaders/README.md">Markdown 源文件 ↗</a></div>
-<h1>给一款游戏制作独立画风</h1><nav class="outline" aria-label="本章小节"><a href="#shaders--1">找到能持久保存的源码</a><a href="#shaders--2">用一个独立例子学习接入</a><a href="#shaders--3">从示例变成新游戏画风</a></nav>
+<h1>给一款游戏制作独立画风</h1><nav class="outline" aria-label="本章小节"><a href="#shaders--1">Portrait 合成方式</a><a href="#shaders--2">找到能持久保存的源码</a><a href="#shaders--3">用一个独立例子学习接入</a><a href="#shaders--4">从示例变成新游戏画风</a></nav>
 <p><a href="#home">交接首页</a> · <a href="#shaders-ai">AI 执行书</a> · <a href="#architecture">模块界限</a> · <a href="../SDK/Docs/%E4%B8%93%E5%B1%9EShader%E7%9B%AE%E5%BD%95.md">画风案例</a> · <a href="#roles-ai">角色选配</a></p>
 <p><strong>从一个材质槽开始。</strong> 固定模型、相机、灯位、后期和帧，留一张带脸、颈、发丝、布料与手的基准图。写下想改变哪个区域、什么条件下变化、其余区域如何保持。只有一人眼部 UV 错位应留在角色数据。同一游戏多角色都需要一套新的材质方程时才增加游戏画风。</p>
-<h2 id="shaders--1">找到能持久保存的源码</h2>
+<h2 id="shaders--1">Portrait 合成方式</h2>
+<p>在最终材质检查 <code>CBComposite</code>。新导出器将解析结果写入 <code>assets/characterbridge.json</code> 的 <code>portraitComposite</code>，回读时再与实际材质核对。不能在配方里单方面要求共享渲染目标。<code>VisiblePortrait</code> 必须排在第 0 个 Pass，<code>CompositePortrait</code> 在第 1 个。重打包改变校验值不会改变显式选择。</p>
+<div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>Shader 标签</th>
+<th>描述文件</th>
+<th>合成限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PremulRGB</code>、<code>PremulRGBA</code></td>
+<td>同名</td>
+<td>仅兼容的相邻绘制可按原有策略共享</td>
+</tr>
+<tr>
+<td><code>EF30</code> 或 <code>FilteredRGBA</code></td>
+<td><code>FilteredRGBA</code></td>
+<td>保留带滤波的解析方式</td>
+</tr>
+<tr>
+<td><code>PrivatePremulRGBA</code></td>
+<td>同名</td>
+<td>可以单独裁区，不与其他绘制混合</td>
+</tr>
+<tr>
+<td>缺失或未知</td>
+<td><code>Private</code></td>
+<td>按私有滤镜处理</td>
+</tr>
+</tbody>
+</table></div>
+<p>只有旧资源同时缺少声明与标签才走<a href="../SDK/Unity/Assets/Runtime/PortraitContract.cs">历史六个修订的映射</a>。自定义滤镜没有已验证的合成能力时保留默认值。遇到 <code>CB116</code> 检查声明拼写，<code>CB117</code> 对照实际材质，<code>CB118</code> 检查 Pass 顺序。新读者沿用 Render API 2，旧读者仍按原标签处理。</p>
+<h2 id="shaders--2">找到能持久保存的源码</h2>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -1417,7 +1484,7 @@ $hash = (Get-FileHash -LiteralPath &quot;$archives/$id.zip&quot;).Hash
 </tbody>
 </table></div>
 <p>在本次核对的 8 画风基线中，稳定键有 <code>Genshin</code>、<code>Honkai3</code>、<code>StarRail</code>、<code>Zenless</code>、<code>WutheringWaves</code>、<code>Endfield</code>、<code>Neverness</code>、<code>Gouache</code>。其中淡彩通过 <code>AdditionalModule</code> 注册。装备手动项与此目录的差异见<a href="#coupling">耦合审计</a>。<code>Host1</code> 中保留的历史分派名不等于可选择画风。先读当前的 Presets、GameKey、隔离测试和 SDK 清单。<strong>终末地 Shader 5.0、SPT 5.0、Unity 6000、SDK 0.9.0、Render API 2 是不同的版本轴。</strong></p>
-<h2 id="shaders--2">用一个独立例子学习接入</h2>
+<h2 id="shaders--3">用一个独立例子学习接入</h2>
 <p><a href="examples/PaperDemo.cginc">PaperDemo.cginc</a> 是教学用的简单材质。它借用既有漫反射与高光输入，在布料明暗过渡带稍微增暖，避免全屏补亮。它不需要真实模型，不含游戏资产。以下命令在<strong>新建的副本</strong>里追加一个预设，不会把实验键写回原 SDK。</p>
 <pre><code class="language-powershell">$ErrorActionPreference = 'Stop'
 $lab = Join-Path $env:TEMP ('PaperLab-' + [guid]::NewGuid().ToString('N').Substring(0,8))
@@ -1430,21 +1497,21 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 </code></pre>
 <p><a href="examples/make_style_lab.py">建样例脚本</a> 只适配本次 0.9.0 的两种编译器结构。它要求新的目标目录、清单通过、关键位置唯一，遇未知结构直接停止。原有 <code>SHA256SUMS.txt</code> 始终保留为<strong>基线</strong>，<code>PaperDemo.sha256</code> 单列示例相关文件。示例工程不能冒充正式 SDK。退出实验直接回原检出，不从实验副本整目录同步。</p>
 <p><strong>如何读结果</strong>　7 套预设加示例是 8 套，依赖变异为 8 × 8。8 套加示例是 9 套，依赖变异为 9 × 9。每套分别检查场景开启和关闭，矩阵打印的 scene_pairs 是状态组合数，实际生成 Toon、Portrait、PortraitNoScene 三种。<code>ISOLATION PASS</code> 只证明依赖变化的隔离。等完整 <code>ISOLATION MATRIX PASS</code> 再记录其余编辑器结果。材质编译不能证明某一成品已选择该画风。</p>
-<h2 id="shaders--3">从示例变成新游戏画风</h2>
-<h3 id="shaders--4">1　定义输入</h3>
+<h2 id="shaders--4">从示例变成新游戏画风</h2>
+<h3 id="shaders--5">1　定义输入</h3>
 <ul>
 <li>在同一参考作品中收集有权使用的脸部、头发、布料、金属、透明、背光与暗场样张。先分离材质自身与场景曝光。没有实证的通道写成假设并提供关闭对照。不能根据一张截图宣称还原原游戏 Shader。</li>
 <li>建逐槽表，至少写原槽名、三角形范围、类别、Albedo、控制图每通道含义、色彩空间、UV、裁切、面向和缺图替代。色彩图和数值遮罩分开处理。不要修改作者的原图导入设置来迁就另一种语义。</li>
 <li>用统一的调试灯，从无光、主光到局部灯分步加回。先完成一个不透明普通槽，再处理脸与颈、眼、头发、五金、薄纱和特效，最后做光照、雨水与描线组合。</li>
 </ul>
-<h3 id="shaders--5">2　登记稳定键</h3>
+<h3 id="shaders--6">2　登记稳定键</h3>
 <ol>
 <li>在仓库分支的作者工具增加单独的 Look，并在 <code>CBGameShader.GameKey</code> 为它定义稳定键。保留旧键和序列化值，先验证默认 Legacy、显式 Second 和从旧草稿回退。不同语言的显示名和控件顺序不能成为运行时识别条件。</li>
 <li>建 <code>ShaderSources/Games/&lt;Key&gt;/CBStyles/Gen2/&lt;Key&gt;.cginc</code>。已有版本化路线照对应解析器组织。识别为 <code>AdditionalModule</code> 的新键由编辑器显式选择并检查文件与重名。在早期 7 画风检出，该入口尚不存在，示例在编辑器侧保留旧拒绝逻辑，仅放行确切的新键与文件。<strong>不修改 Host1/lock.txt 或冻结分派表。</strong></li>
 <li>构建绑定只包含本画风及获准的宿主与共享依赖。即使有编译期条件，Unity 导入器也可能追踪未激活的 include。使用明确的引号路径，避免宏拼路径、父目录跳转和跨游戏引用。检查生成的分派只有目标键。若两个游戏共用真正独立的算法，先说明输入输出、回退及第二个场景，再评审是否抽到 Shared。</li>
 <li>同步 <code>CBIsolationTests</code> 的期望集合和 <code>CBGameShaderTests</code> 的矩阵计数。若启用描线、专属面部或气候新特性，补对应断言，不能删掉旧画风约束。新增 SDK 输入在正式维护阶段完成独立测试后纳入校验清单，复核干净检出。</li>
 </ol>
-<h3 id="shaders--6">3　写材质方程</h3>
+<h3 id="shaders--7">3　写材质方程</h3>
 <p>以示例中的通用二代入口 <code>float3 CB2Game(CBStudioData s, CB2Pixel p, out float tone)</code> 为例。从 <code>CB2Diffuse</code> 取得亮暗和色带位置。<code>tone</code> 必须赋值。用明确的材料语义将效果限制在目标区域，适度加入 <code>CB2Sheen</code>，经 <code>CB2Finish</code> 回到宿主。<code>CB2_FACE_CONTACT</code> 用于脸部接触条件。不同既有版本可能另传静止或世界坐标，应核对当前生成签名。不要为了一个材质更亮而写全局曝光、常亮下限或覆盖夜视输入。</p>
 <ul>
 <li><strong>脸影</strong>。固定表情扫灯，再固定灯扫表情。核对头部前向、侧轴、光向、线性遮罩、单通道镜像或双侧 RG，反相顺序和极点。先使用左右显著不同的测试图。带 CBFaceSweep 的副本可用脸影扫灯。无该工具时做同机位人工对照。眼内保护、鼻翼、颈部衔接和刘海阴影分别观察。</li>
@@ -1453,7 +1520,7 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 <li><strong>水与设备</strong>。遵守<a href="#roles-ai">雨水选型表</a>。确认天气已输入、材质支持、区域烘焙存在，再看算法。对比干态、雨停、顶棚与涉水。热成像、夜视、无灯、缺少环境输入分别验证。</li>
 <li><strong>装备</strong>。需要同风格装备时，先检查当前契约是否支持 <code>GearStyle1</code> 四个受限数值。缺少时不注入任意 shader 名或路径。角色特有挂点仍归角色扩展。</li>
 </ul>
-<h3 id="shaders--7">4　证明只改变目标</h3>
+<h3 id="shaders--8">4　证明只改变目标</h3>
 <p>先对原作品做基准导出。只改一个新文件，检查选中画风的生成依赖与预期变化。未选择该画风的独立角色应保持相同生成来源和可复现画面。比对实际 shader、关键字、Pass、运行时标签、材质槽、纹理与 fallback。ZIP 文件摘要会受时间和打包顺序影响，不宜单凭 ZIP 差异判断着色变化。</p>
 <p>在同机位让两人同时存在，再交替加载、关掉扩展、恢复旧配方。保留原图、变更图、编译日志、依赖清单与未验证项。游戏内验证另见<a href="#qa">验收矩阵</a>。历史资料中 <code>NewShaderModule.ps1</code> 对应 Foundation 本地模板方案，不能代替 Gen2 的画风登记和依赖隔离。</p>
 </article>
@@ -2869,6 +2936,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 <li>新画风缺参考时询问目标作品、授权素材、视觉重点、需支持的场景及关闭后的行为。作者只要求调查时给证据，不执行重写。角色选配按<a href="#roles-ai">角色执行书</a>先问未定项。</li>
 </ul>
 <h2 id="shaders-ai--2">文件与验收</h2>
+<p>先对照 <a href="#shaders">Portrait 合成表</a> 检查 <code>CBComposite</code>、<code>portraitComposite</code> 和 Pass。新包由材质生成声明，拒绝不一致的配方。不要往相机加新 CRC。无声明旧包分别测带标签、无标签、未知标签和重打包。运行 <a href="../SDK/Tests/IL2CPP/PortraitContractTests.cs">PortraitContractTests</a> 后再对照 Unity 回读和实际渲染。</p>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
 <tr>

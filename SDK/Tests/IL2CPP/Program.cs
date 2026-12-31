@@ -113,6 +113,7 @@ static class Tests
         CheckBatch();
         OverviewTests.Run();
         PortraitPassTests.Run();
+        PortraitContractTests.Run();
         IntegrationTests.Run();
         HandSettings();
         KnuckleCost();

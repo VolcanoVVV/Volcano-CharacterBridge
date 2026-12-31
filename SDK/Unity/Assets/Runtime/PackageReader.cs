@@ -18,6 +18,7 @@ namespace CharacterBridge {
   internal static void Verify(Profile p,bool local,Material portrait,SkinnedMeshRenderer skin){
    var m=p.package;
    if(m==null||m.packageFormat==0)return;
+   PortraitContract.Resolve(m.portraitComposite,portrait.GetTag("CBComposite",false,""),portrait.FindPass("CompositePortrait"),0);
    var mesh=skin.sharedMesh;
    if(!mesh||mesh.subMeshCount!=skin.sharedMaterials.Length||
       !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord4)||

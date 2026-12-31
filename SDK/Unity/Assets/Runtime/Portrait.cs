@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object=UnityEngine.Object;
+using Composite=CharacterBridge.PortraitContract.Blend;
 
 namespace CharacterBridge {
 
@@ -240,7 +241,7 @@ public sealed partial class Portrait : IDisposable {
    var next=ResolveMode.Full;
    if(!prefilter&&region.Pixels<width*height*.8f){
     if(PortraitPlatform.Scissor)next=ResolveMode.Scissor;
-    else if(HasLocalResolve&&(resolvePass==0||contract!=Composite.Endfield30))
+    else if(HasLocalResolve&&(resolvePass==0||contract!=Composite.FilteredRGBA))
      next=ResolveMode.Shader;
    }
    if(next==Mode&&(next==ResolveMode.Full||region.Same(recorded)))return;
@@ -1012,9 +1013,12 @@ public sealed partial class Portrait : IDisposable {
   if(screen.GetTag("CBEnvironment",false,"")=="1")environmentProfile=profile;
   anchorName=profile.root;shadows=new ActorShadows(screen);
   Debug.Log($"CharacterBridge renderer {profile.id} shader={screen.shader.name} game={screen.GetTag("CBGameShader",false,"unspecified")} zenless={screen.GetTag("CBZenlessShader",false,"-")} scene={sceneVersion} faceLight={legacyZenless} faceV1={faceV1} lighting3={lighting3} stableRest={hasStableRest}");
+  compositeTag=screen.GetTag("CBComposite",false,"");
+  compositeDeclaration=profile.package?.portraitComposite;
   if(screen.FindPass("VisiblePortrait")!=0||screen.FindPass("CompositePortrait")!=1||!screen.HasProperty("_Fabric")){
    Dispose();throw new Exception("Portrait pass mismatch");
   }
+  try{SetCompositeContract(0);}catch{Dispose();throw;}
  }
  // Keep the dancer in the world for depth, weather, distance and contacts.
  internal void SetPerformanceLight(SkinnedMeshRenderer skin,bool state){
@@ -1230,7 +1234,7 @@ public sealed partial class Portrait : IDisposable {
  }
  // Composite contracts are opt-in. A custom final filter cannot be run over
  // pixels belonging to a different shader. Older bundles predate the tag.
- enum Composite { Private, PremulRGB, PremulRGBA, Endfield30 }
+ readonly string compositeTag,compositeDeclaration;
  internal enum ResolveMode { Full, Scissor, Shader }
  internal ResolveMode ResolveFor(Camera cam)=>views.TryGetValue(cam,out var view)?view.Mode:ResolveMode.Full;
  // An audited legacy RGBA pass may crop its own resolve. Keep its original
@@ -1238,20 +1242,10 @@ public sealed partial class Portrait : IDisposable {
  bool legacyDirect;
  Composite contract;
  public void SetCompositeContract(uint bundleCrc){
-  string tag=screen.GetTag("CBComposite",false,"");
-  legacyDirect=(tag=="PrivatePremulRGBA"||tag==""&&bundleCrc==0x8c142706u)&&screen.FindPass("CompositePortrait")==1;
-  if(tag=="PremulRGB")contract=Composite.PremulRGB;
-  else if(tag=="EF30")contract=Composite.Endfield30;
-  else if(tag=="PremulRGBA")contract=Composite.PremulRGBA;
-  else if(tag==""){
-   switch(bundleCrc){
-    // Audited SPT bundle revisions with an unfiltered RGB source-over pass.
-    case 0x3bb343c2: case 0x1c108666: case 0x5f1731f5: case 0x6dfd0c35:
-     contract=Composite.PremulRGB;break;
-    case 0x28dd5a80:contract=Composite.PremulRGBA;break;
-    default:contract=Composite.Private;break;
-   }
-  }else contract=Composite.Private;
+  // Pass order was checked once when the renderer was created.
+  var binding=PortraitContract.Resolve(compositeDeclaration,compositeTag,1,bundleCrc);
+  contract=binding.Mode;
+  legacyDirect=binding.PrivateDirect;
  }
  // One batch per camera traversal. A follower owns no render target or resolve.
  // Share only adjacent compatible passes to preserve the order of other filters.
@@ -1300,7 +1294,7 @@ public sealed partial class Portrait : IDisposable {
   !disposed && cam && views.TryGetValue(cam,out var view) && !view.external && !view.early && !view.transient &&
   view.lastFrame==Time.frameCount ? view.SurfaceTexture : null;
  public RenderTexture LensTarget(Camera cam){
-  if(disposed||(contract!=Composite.PremulRGBA&&contract!=Composite.Endfield30)||!views.TryGetValue(cam,out var view)||
+  if(disposed||(contract!=Composite.PremulRGBA&&contract!=Composite.FilteredRGBA)||!views.TryGetValue(cam,out var view)||
      view.early||view.external||view.lastFrame!=Time.frameCount||!view.Fits(cam.pixelWidth,cam.pixelHeight,1))return null;
   // The fitted eyewear can extend outside the skinned character bounds.
   view.Full();

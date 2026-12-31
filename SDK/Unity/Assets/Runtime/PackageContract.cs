@@ -9,6 +9,8 @@ namespace CharacterBridge {
  [Serializable] public sealed class PackageContract {
   public const string Address="assets/characterbridge.json";
   public string id,version,sdkVersion,minimumClient,vertexLayout;
+  // Optional for pre-declaration packages. A declaration cannot elevate a shader's capabilities.
+  public string portraitComposite;
   public int packageFormat,renderApi,rigApi,workshopApi;
   public string[] requiredFeatures,optionalFeatures;
   // Unitless band centre, half-width, rim multiplier and shadow chroma.
@@ -69,6 +71,7 @@ namespace CharacterBridge {
    if(Number(m.minimumClient,"client")>Number(BridgeRelease.Version,"client"))
     throw new InvalidDataException("CB104 requires CharacterBridge "+m.minimumClient+", current "+BridgeRelease.Version);
    if(m.rigApi!=1||m.workshopApi!=1||m.renderApi!=2)throw new InvalidDataException("CB105 unsupported rig/workshop/render API");
+   PortraitContract.Validate(m.portraitComposite);
    var names=new HashSet<string>(StringComparer.Ordinal);
    m.requiredFeatures=m.requiredFeatures??Array.Empty<string>();
    m.optionalFeatures=m.optionalFeatures??Array.Empty<string>();

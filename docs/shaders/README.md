@@ -4,6 +4,19 @@
 
 **从一个材质槽开始。** 固定模型、相机、灯位、后期和帧，留一张带脸、颈、发丝、布料与手的基准图。写下想改变哪个区域、什么条件下变化、其余区域如何保持。只有一人眼部 UV 错位应留在角色数据。同一游戏多角色都需要一套新的材质方程时才增加游戏画风。
 
+## Portrait 合成方式
+
+在最终材质检查 `CBComposite`。新导出器将解析结果写入 `assets/characterbridge.json` 的 `portraitComposite`，回读时再与实际材质核对。不能在配方里单方面要求共享渲染目标。`VisiblePortrait` 必须排在第 0 个 Pass，`CompositePortrait` 在第 1 个。重打包改变校验值不会改变显式选择。
+
+| Shader 标签 | 描述文件 | 合成限制 |
+|---|---|---|
+| `PremulRGB`、`PremulRGBA` | 同名 | 仅兼容的相邻绘制可按原有策略共享 |
+| `EF30` 或 `FilteredRGBA` | `FilteredRGBA` | 保留带滤波的解析方式 |
+| `PrivatePremulRGBA` | 同名 | 可以单独裁区，不与其他绘制混合 |
+| 缺失或未知 | `Private` | 按私有滤镜处理 |
+
+只有旧资源同时缺少声明与标签才走[历史六个修订的映射](../../SDK/Unity/Assets/Runtime/PortraitContract.cs)。自定义滤镜没有已验证的合成能力时保留默认值。遇到 `CB116` 检查声明拼写，`CB117` 对照实际材质，`CB118` 检查 Pass 顺序。新读者沿用 Render API 2，旧读者仍按原标签处理。
+
 ## 找到能持久保存的源码
 
 | 要找的对象 | 入口与判断 |

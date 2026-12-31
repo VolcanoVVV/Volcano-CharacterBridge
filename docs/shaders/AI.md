@@ -10,6 +10,8 @@
 
 ## 文件与验收
 
+先对照 [Portrait 合成表](README.md) 检查 `CBComposite`、`portraitComposite` 和 Pass。新包由材质生成声明，拒绝不一致的配方。不要往相机加新 CRC。无声明旧包分别测带标签、无标签、未知标签和重打包。运行 [PortraitContractTests](../../SDK/Tests/IL2CPP/PortraitContractTests.cs) 后再对照 Unity 回读和实际渲染。
+
 | 顺序 | 动作 | 阻断信号 |
 |---|---|---|
 | 1 | 列实际输入表，写明浮点范围、坐标、色彩空间、遮罩、采样、缺图和缺灯 | 只知道贴图名或看过参考图就断言通道语义 |

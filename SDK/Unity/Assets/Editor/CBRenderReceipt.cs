@@ -28,6 +28,7 @@ internal sealed class CBRenderReceipt:IPreprocessShaders {
   public string id,bundleSHA256,rendererSHA256,roleVersion,sdkVersion,minimumClient,unity,renderer,portrait,toon;
   public long bundleBytes;
   public int renderApi;
+  public string portraitComposite;
   public string[] dependencies,required,optional,unavailable,passes,tags;
   public string receiver,shadowFallback,gearFallback,fieldFallback,variantSource;
   public Stage[] stages;
@@ -110,6 +111,7 @@ internal sealed class CBRenderReceipt:IPreprocessShaders {
    var r=new Report{id=id,roleVersion=contract.version,sdkVersion=contract.sdkVersion,minimumClient=contract.minimumClient,
     bundleSHA256=roleHash,rendererSHA256=local?roleHash:Hash(sharedFile),bundleBytes=new FileInfo(bundleFile).Length,
     unity=Application.unityVersion,renderer=local?"embedded":"shared",dependencies=dependencies,renderApi=contract.renderApi,
+    portraitComposite=contract.portraitComposite,
     portrait=shader.name,toon=materials[0].shader.name,required=contract.requiredFeatures,optional=contract.optionalFeatures,unavailable=contract.unavailable,
     receiver=version=="2"?"inline":version=="0"?"opt-out":"shared",
     passes=Enumerable.Range(0,screen.passCount).Select(i=>i+" "+screen.GetPassName(i)).ToArray(),

@@ -37,14 +37,20 @@ internal static class CBPackageWriter {
   if(role)features.Add("RoleSettings");
   if(pmx)features.Add("PMX");
   if(CBRestStream.Enabled(id))features.Add("RestV2");
-  if(local){
-   var m=new Material(portrait);
-   try{if(m.GetTag("CBLighting",false)=="3")features.Add("Lighting3");}
-   finally{Object.DestroyImmediate(m);}
-  }
+  var m=new Material(portrait);
+  string composite;
+  try{
+   if(local&&m.GetTag("CBLighting",false)=="3")features.Add("Lighting3");
+   if(m.FindPass("VisiblePortrait")!=0||m.FindPass("CompositePortrait")!=1)
+    throw new InvalidDataException("CB118 Portrait pass order");
+   composite=PortraitContract.Describe(m.GetTag("CBComposite",false,""));
+  }finally{Object.DestroyImmediate(m);}
   var path="Assets/Recipes/"+id+"/CharacterBridge.json";
   var spec=File.Exists(path)?PackageContract.Parse(File.ReadAllText(path),id):null;
   var p=Merge(id,features.ToArray(),spec,CBStyleCompiler.Active(id)?.style);
+  if(!string.IsNullOrEmpty(spec?.portraitComposite)&&spec.portraitComposite!=composite)
+   throw new InvalidDataException("CB117 recipe portraitComposite does not match exported shader");
+  p.portraitComposite=composite;
   var file=folder+"/CharacterBridge.json";
   File.WriteAllText(file,JsonUtility.ToJson(p,true));
   PackageContract.Parse(File.ReadAllText(file),id).VerifyFeatures(features);
