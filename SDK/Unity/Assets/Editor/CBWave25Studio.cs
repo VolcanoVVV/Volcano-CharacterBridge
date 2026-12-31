@@ -8,6 +8,27 @@ using UnityEditor;
 using CharacterBridge;
 
 public static class CBWave25Studio {
+ internal static string PreparePasses(CBStyleProfile.Look style,bool draft,string text){
+    string waveProps=@"
+  [HideInInspector] _CB25Layout (""Wave 2.5 / Face / Control / Ramp row"",Vector)=(0,0,0,0)
+  _CB25Mix (""色带 / 调色 / 接触 / 刘海"",Vector)=(0,0,0,0)
+  _CB25Art (""渐变 / 补光 / 演出 / 调试"",Vector)=(0,0,0,0)
+  [NoScaleOffset] _CB25Control (""材质控制图"",2D)=""white""{}
+  [NoScaleOffset] _CB25Shadow (""刘海及接触遮罩"",2D)=""black""{}
+  [NoScaleOffset] _CB25Ramp (""五区双层色带"",2D)=""white""{}
+  [NoScaleOffset] _CB25LUT (""角色独立调色"",2D)=""white""{}
+";
+    if(draft&&style.sceneLight)waveProps+=@"  [HideInInspector] _CBSceneState (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneSky (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneFloor (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneAxis (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneSun (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBReceiver (""Preview"",Vector)=(0,0,0,0)
+";
+    text=text.Replace("Properties {","Properties {"+waveProps);
+    return text;
+ }
+
  static int Zone(CBStyleProfile.Part p){
   switch(p){
    case CBStyleProfile.Part.Face:return 1;

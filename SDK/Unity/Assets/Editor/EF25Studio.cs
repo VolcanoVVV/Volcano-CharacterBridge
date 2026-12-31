@@ -11,6 +11,104 @@ using CharacterBridge;
 
 // Authoring adapter. Data maps are linear and independent from the painted maps.
 public static class EF25Studio {
+ internal static string PreparePasses(Look style,string file,bool draft,string text){
+    string efProps=EF25Studio.Props+(style.ef50?EF50Studio.Properties:"");
+    if(style.ef43){
+     if(!style.ef42)throw new InvalidDataException("4.3 需要 4.2");
+     efProps+="  _EF43Hair (\"银发、柔光、透射、渐隐长度\",Vector)=(0,0,0,0)\n";
+     text=text.Replace("#include \"Assets/ArtInk.cginc\"","#define CB_EF43 1\n   #include \"Assets/ArtInk.cginc\"");
+    }
+    if(style.ef42){
+     if(!style.ef41)throw new InvalidDataException("4.2 需要 4.1");
+     efProps+="  [HideInInspector] _EF42HasPile (\"Pile\",Float)=0\n  _EF42Mix (\"轮廓、发质、投影、绒边\",Vector)=(1,1,1,1)\n";
+     text=text.Replace("#include \"Assets/ArtInk.cginc\"","#define CB_EF42 1\n   #include \"Assets/ArtInk.cginc\"");
+    }
+    if(style.ef41){
+     if(!style.ef40)throw new InvalidDataException("4.1 需要 4.0 资源基础");
+     efProps+=@"  _EF41Mix (""透光、梢端、高光、遮蔽"",Vector)=(0,0,0,0)
+  [HideInInspector] _EF41Source (""Alpha、SW、刘海、有效性"",Vector)=(0,0,0,0)
+  [NoScaleOffset] _EF41Mask (""发束光学遮罩"",2D)=""white""{}
+";
+    }
+    if(style.ef40){
+     if(!style.ef31)throw new InvalidDataException("4.0 需要 3.1 基础层");
+     efProps+=@"  _EF40Mix (""材质、皮肤、发眼、绒毛"",Vector)=(0,0,0,0)
+  [HideInInspector] _EF40Flags (""P、局部、色带、绒毛"",Vector)=(0,0,0,0)
+  [NoScaleOffset] _EF40RD (""漫反射"",2D)=""white""{}
+  [NoScaleOffset] _EF40RS (""高光"",2D)=""white""{}
+  [NoScaleOffset] _EF40Detail (""区域细节"",2D)=""gray""{}
+  [NoScaleOffset] _EF40LUT (""肤色"",2D)=""gray""{}
+  [NoScaleOffset] _EF40Fur (""绒毛密度"",2D)=""gray""{}
+";
+    }
+    if(style.ef31){
+     if(!style.ef30)throw new InvalidDataException("3.1 需要 3.0 角色光照");
+     efProps+=@"  _EF31Detail (""鼻影、发梢、投影、绒边"",Vector)=(1,1,1,1)
+  [HideInInspector] _EF31Fibre (""Shared fibre submesh"",Float)=0
+  _EF31NoseHeight (""鼻尖相对高度"",Float)=-.74
+";
+     if(file=="Portrait"){
+      int at=text.LastIndexOf('}',text.LastIndexOf("Fallback",StringComparison.Ordinal));
+      if(at<0)throw new InvalidDataException("Missing portrait fallback");
+      var shell=File.ReadAllText("ShaderSources/Games/Endfield/Passes/FibreShell.shader.txt").Replace("\r\n","\n");
+      if(!shell.Contains("Name \"FibreShell\"")||!shell.Contains("#pragma vertex FleeceVertex"))
+       throw new InvalidDataException("Missing FibreShell pass");
+      text=text.Insert(at,shell);
+     }
+    }
+    if(style.ef40&&file=="Portrait")
+     text=text.Replace("\r\n","\n").Replace("#pragma target 3.5\n   #pragma vertex FleeceVertex","#pragma target 4.0\n   #pragma geometry E40Shell\n#define CB_EF40_SHELL 1\n   #pragma vertex FleeceVertex");
+    if(style.ef30){
+     if(!style.ef28)throw new InvalidDataException("终末地 3.0 需要 2.8 皮肤数据");
+     efProps+=@"  _EF30Light (""环境、五官、头发、皮肤"",Vector)=(1,1,1,1)
+  _EF30Material (""工业、接触、绒毛、色调"",Vector)=(1,1,1,1)
+  [NoScaleOffset] _EF30Diffusion (""皮肤预积分"",2D)=""gray""{}
+";
+     text=text.Replace("\"CBComposite\"=\"PremulRGBA\"","\"CBComposite\"=\"EF30\"");
+     if(file=="Portrait")text=text.Replace("half4 portrait=tex2D(_MainTex,i.uv);","#include \"Assets/CBStyles/Gen2/EF30AA.cginc\"");
+    }
+    if(style.ef28){
+     if(!style.ef27)throw new InvalidDataException("2.8 需要 2.7 环境与接触");
+     efProps+=@"  _EF28Skin (""皮肤扩散、肤色、柔光、透光"",Vector)=(1,1,1,1)
+";
+    }
+    if(style.ef27){
+     if(!style.ef26)throw new InvalidDataException("2.7 需要 2.6 半写实材质");
+     efProps+=@"  _EF27Response (""环境反射、近场遮蔽、发梢透光、皮肤层次"",Vector)=(1,1,1,1)
+";
+    }
+    if(style.ef26)efProps+=@"  _EF26Light (""深色密度、材质反射、轮廓光、明暗塑形"",Vector)=(1,1,1,1)
+";
+    if(draft&&style.sceneLight)efProps+=@"  [HideInInspector] _CBSceneState (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneSky (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneFloor (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneAxis (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBSceneSun (""Preview"",Vector)=(0,0,0,0)
+  [HideInInspector] _CBReceiver (""Preview"",Vector)=(0,0,0,0)
+";
+    text=text.Replace("Properties {","Properties {"+efProps);
+    // CBEndfieldVersion is the rain/geometry ABI consumed by released clients.
+    text=text.Replace("Tags {","Tags { \"CBEndfieldVersion\"=\"4.3\" \"CBEndfieldShader\"=\""+(style.ef50?"5.0":"4.3")+"\" ");
+    return text;
+ }
+ internal static string PassDefines(Look style){
+      string enable="";
+      if(style.ef50)enable+="#define CB_EF50 1\n";
+      enable+="#define CB_EF25 1\n";
+      if(style.ef43){
+       enable+="#define CB_EF43 1\n";
+      }
+      if(style.ef42)enable+="#define CB_EF42 1\n";
+      if(style.ef41)enable+="#define CB_EF41 1\n";
+      if(style.ef40)enable+="#define CB_EF40 1\n";
+      if(style.ef31)enable+="#define CB_EF31 1\n";
+      if(style.ef30)enable+="#define CB_EF30 1\n";
+      if(style.ef28)enable+="#define CB_EF28 1\n";
+      if(style.ef27)enable+="#define CB_EF27 1\n";
+      if(style.ef26)enable+="#define CB_EF26 1\n";
+      return enable;
+ }
+
  public enum Finish { [InspectorName("自动 / 原材质图")] Atlas, [InspectorName("织物")] Cloth, [InspectorName("皮革")] Leather,
   [InspectorName("金属")] Metal,[InspectorName("塑料")] Polymer,[InspectorName("丝袜")] Hosiery,[InspectorName("丝绸")] Satin,
   [InspectorName("橡胶")] Rubber,[InspectorName("绒毛")] Fur,[InspectorName("透明 / 保留原通道")] Transparent,[InspectorName("自发光")] Emission }

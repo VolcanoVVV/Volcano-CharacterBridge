@@ -7,6 +7,16 @@ using Look=CBStyleProfile.Look;
 
 // Stable on-disk game keys. Never dispatch by position, role id or texture name.
 public static class CBGameShader {
+ internal static string PreparePasses(Look style,string file,bool draft,string text){
+  if(EF25Studio.Active(style))return EF25Studio.PreparePasses(style,file,draft,text);
+  if(Key(style)=="WutheringWaves")return CBWave25Studio.PreparePasses(style,draft,text);
+  return text;
+ }
+ internal static string PassDefines(Look style){
+  if(EF25Studio.Active(style))return EF25Studio.PassDefines(style);
+  return Key(style)=="WutheringWaves"?"#define CB_WAVE25 1\n":"";
+ }
+
  public enum Generation { [InspectorName("第一代 · 兼容")] Legacy=0, [InspectorName("第二代 · 游戏独立")] Second=1 }
  public static string Key(Look look){
   if(look==null||look.generation==Generation.Legacy)return null;
@@ -16,6 +26,10 @@ public static class CBGameShader {
  internal static bool Supports(string key)=>CBStyleProfile.Presets.Any(p=>GameKey(p.name)==key);
  // SDK-only entries are explicit, isolated Gen2 modules outside the frozen Host1 table.
  internal static bool AdditionalModule(string key)=>key=="Gouache";
+ // Explicit requirements keep a missing style file from silently changing an export.
+ internal static bool HasPassModule(string key,string file)=>
+  file=="ArtInk.cginc"&&(key=="StarRail"||key=="Endfield")||
+  file=="ActorShadows.cginc"&&key=="Endfield";
  static string GameKey(string name){
   switch(name){
    case "经典卡通/原神":return "Genshin";

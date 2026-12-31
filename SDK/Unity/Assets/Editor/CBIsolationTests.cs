@@ -14,6 +14,13 @@ public static class CBIsolationTests {
   var games=CBStyleProfile.Presets.Select(p=>CBGameShader.Key(CBGameShader.Set(p,CBGameShader.Generation.Second))).ToArray();
   var supported=new[]{"Genshin","Honkai3","StarRail","Zenless","WutheringWaves","Endfield","Neverness","Gouache"};
   Check(games.Length==supported.Length&&new HashSet<string>(games).SetEquals(supported),"game catalog");
+  const string hook="// @cb Test\nbase\n// @end\n";
+  Check(CBPassModules.Compose(hook,null)=="base\n","default pass");
+  Check(CBPassModules.Compose(hook,hook.Replace("base","local"))=="local\n","custom pass");
+  foreach(var bad in new[]{hook+hook,hook.Replace("Test","Missing"),hook.Replace("// @end",""),
+    "outside\n"+hook,hook.Replace("base",hook),hook.Replace("base",""),"","// @end"})
+   Reject(()=>CBPassModules.Compose(hook,bad));
+  Reject(()=>CBPassModules.Compose(hook+hook,null));
   Reject(()=>new CBShaderIsolation("UnknownGame"));
   var old=CBStyleProfile.Presets[0].Copy();old.name="UnknownGame";
   Reject(()=>CBGameShader.Set(old,CBGameShader.Generation.Second));
@@ -26,8 +33,18 @@ public static class CBIsolationTests {
   Check(entry.Contains("EF50Material")&&!entry.Contains("CBStudioLight")&&!entry.Contains("CBStudioFinish")&&!entry.Contains("a.shaded"),"generic colour path");
   foreach(string game in games){
    var reached=new HashSet<string>();
-   string dispatch=null;
-   string baseline=new CBShaderIsolation(game,(path,body)=>{reached.Add(path);if(path=="CBStyles/Gen2/Dispatch.cginc")dispatch=body;return body;}).Bind(probe,false);
+   string dispatch=null,ink=null,shadows=null;
+   string baseline=new CBShaderIsolation(game,(path,body)=>{
+    reached.Add(path);
+    if(path=="CBStyles/Gen2/Dispatch.cginc")dispatch=body;
+    if(path=="ArtInk.cginc")ink=body;
+    if(path=="ActorShadows.cginc")shadows=body;
+    return body;
+   }).Bind(probe,false);
+   Check(ink!=null&&shadows!=null&&!ink.Contains("// @cb")&&!shadows.Contains("// @cb"),game+" unbound slots");
+   Check(ink.Contains("float factor=clamp(_CBStrokeTune.x")== (game=="StarRail"),game+" trace owner");
+   Check(ink.Contains("_EF42Mix")== (game=="Endfield")&&shadows.Contains("_EF30Material")== (game=="Endfield"),game+" pass owner");
+   Check(!ink.Contains("CB_GAME_")&&!shadows.Contains("CB_GAME_"),game+" cross-style branch");
    Check(dispatch!=null&&dispatch.Contains("CB_GAME_"+game+")")&&
     dispatch.Substring(0,dispatch.IndexOf("#else",StringComparison.Ordinal)).Split(new[]{"CB_GAME_"},StringSplitOptions.None).Length==2,"unpruned dispatch "+game);
    foreach(string key in games){
@@ -40,6 +57,7 @@ public static class CBIsolationTests {
    Check(reached.Contains("CBStyles/Gen2/Wave25.cginc")==(game=="WutheringWaves"),game+" Wave");
   }
   Debug.Log("ISOLATION PASS "+games.Length*games.Length+" dependency mutations");
+  Debug.Log("PASS MODULES "+games.Length+" styles and 9 invalid slot sets");
   Z30Compiler.CheckIsolation();
   CBRenderModuleTests.Run();
   CBGameShaderTests.Matrix();

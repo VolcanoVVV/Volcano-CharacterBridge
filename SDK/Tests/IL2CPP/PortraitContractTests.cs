@@ -6,6 +6,10 @@ internal static class PortraitContractTests
     public static void Run()
     {
         int count = 0;
+        if (!RendererCompatibility.OwnsInk("Native", null) || RendererCompatibility.OwnsInk("Auto", "WutheringWaves") ||
+            !RendererCompatibility.OwnsInk(null, "WutheringWaves") || RendererCompatibility.OwnsInk(null, null) ||
+            !RendererCompatibility.OwnsInk("UnknownProvider", null))
+            throw new InvalidDataException("Incorrect brush ownership");
         void Check(string declaration, string tag, int pass, uint crc, Blend mode, bool direct = false, bool old = false)
         {
             var result = PortraitContract.Resolve(declaration, tag, pass, crc);

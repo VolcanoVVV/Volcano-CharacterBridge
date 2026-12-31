@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 namespace CharacterBridge {
 public sealed partial class Portrait {
  // Only the client fallback uses these bindings. Embedded ArtInk, private
- // outlines, game styles and the historical Wave renderer keep their passes.
+ // outlines and renderers with their own ink keep their passes.
  struct GeneralBrush {
   static readonly int Mmd=Shader.PropertyToID("_CBBrushMmd"),Tint=Shader.PropertyToID("_CBBrushTint"),
    Edge=Shader.PropertyToID("_CBBrushEdge"),Style=Shader.PropertyToID("_CBBrushStyle"),
@@ -24,11 +24,11 @@ public sealed partial class Portrait {
   public float GuideIndex(int slot)=>style.x==3 ? .25f+slot/1024f : slot+1;
   public static bool Eligible(Surface s,Material screen,bool custom){
    if(custom||s.host||s.artSlots!=null||s.lines!=null||s.paint.Length>256||
-      screen.GetTag("CBGameShader",false,"")=="WutheringWaves"||screen.GetTag("CBFoundation",false,"")!="")return false;
+      RendererCompatibility.OwnsInk(screen)||screen.GetTag("CBFoundation",false,"")!="")return false;
    string composite=screen.GetTag("CBComposite",false,"");
    if(composite!="PremulRGB"&&composite!="PremulRGBA")return false;
    foreach(var m in s.paint)
-    if(!m.HasProperty(mainAtlas)||m.HasProperty("_CBWaveShape")&&m.GetVector("_CBWaveShape").x>.5f)return false;
+    if(!m.HasProperty(mainAtlas)||RendererCompatibility.OwnsInkSlot(m))return false;
    return true;
   }
   public static GeneralBrush[] Create(Surface s,PmxPerformance.Layer[] layers){

@@ -875,7 +875,7 @@ public sealed partial class Portrait : IDisposable {
  readonly Material screen;
  readonly ActorShadows shadows;
  readonly Profile environmentProfile;
- readonly bool nativeLights,legacyZenless,faceV1;
+ readonly bool nativeLights,legacyFace,faceV1;
  readonly Profile sceneProfile;
  readonly PmxPerformance.Layer[] paintLayers;
  readonly string sceneVersion;
@@ -1007,12 +1007,11 @@ public sealed partial class Portrait : IDisposable {
   lighting3=sceneVersion=="2"&&screen.GetTag("CBLighting",false,"")=="3";
   lighting31=lighting3&&screen.GetTag("CBScene31",false,"")=="1";
   faceV1=sceneVersion=="2"&&screen.GetTag("CBFaceLighting",false,"")=="1";
-  legacyZenless=!faceV1&&sceneVersion=="2"&&screen.GetTag("CBZenlessShader",false,"")=="3.0"&&
-   screen.GetTag("CBGameShader",false,"")=="Zenless"&&screen.GetTag("CBVisibility",false,"")!="1";
+  legacyFace=RendererCompatibility.FaceReceiver(screen,sceneVersion,faceV1);
   nativeLights=screen.GetTag("CBLightRig",false,"")=="1";
   if(screen.GetTag("CBEnvironment",false,"")=="1")environmentProfile=profile;
   anchorName=profile.root;shadows=new ActorShadows(screen);
-  Debug.Log($"CharacterBridge renderer {profile.id} shader={screen.shader.name} game={screen.GetTag("CBGameShader",false,"unspecified")} zenless={screen.GetTag("CBZenlessShader",false,"-")} scene={sceneVersion} faceLight={legacyZenless} faceV1={faceV1} lighting3={lighting3} stableRest={hasStableRest}");
+  Debug.Log($"CharacterBridge renderer {profile.id} shader={screen.shader.name} game={screen.GetTag("CBGameShader",false,"unspecified")} scene={sceneVersion} faceLight={legacyFace} faceV1={faceV1} lighting3={lighting3} stableRest={hasStableRest}");
   compositeTag=screen.GetTag("CBComposite",false,"");
   compositeDeclaration=profile.package?.portraitComposite;
   if(screen.FindPass("VisiblePortrait")!=0||screen.FindPass("CompositePortrait")!=1||!screen.HasProperty("_Fabric")){
@@ -1070,8 +1069,7 @@ public sealed partial class Portrait : IDisposable {
     var mat=surface.paint[k]=new Material(screen.shader){hideFlags=HideFlags.HideAndDontSave};
     mat.CopyPropertiesFromMaterial(src);
     // Resolve once per binding. No searches or allocations during camera traversal.
-    if(templates==null&&mat.HasProperty("_EF31Detail")&&(mat.GetVector("_EF25Layout").x==8||mat.GetFloat("_EF31Fibre")>.5f)&&
-       mat.GetVector("_EF31Detail").w>0&&mat.GetVector("_EF30Material").z>0&&
+    if(templates==null&&RendererCompatibility.UsesFibreShell(mat)&&
        (surface.fleecePass=mat.FindPass("FibreShell"))>=0)
      (surface.fleece??=new List<int>()).Add(k);
     if(templates==null&&inkPass<0&&mat.HasProperty("_CBStrokeStyle")){
@@ -1122,7 +1120,7 @@ public sealed partial class Portrait : IDisposable {
    surface.gain=baseGain*lastGain;
    surface.regions=new Vector4[surface.paint.Length];
    if(faceV1&&templates==null)surface.face=new FaceLighting();
-   if(legacyZenless&&templates==null)surface.faceLight=new bool[surface.paint.Length];
+   if(legacyFace&&templates==null)surface.faceLight=new bool[surface.paint.Length];
    surface.protectEyes=new bool[surface.paint.Length];
    var optics=sceneProfile.optics?.slots;
    for(int i=0;i<surface.regions.Length;i++){
@@ -1152,7 +1150,8 @@ public sealed partial class Portrait : IDisposable {
     if(templates==null&&sceneVersion!="2"&&sceneVersion!="0")
      BindDiffuse(surface,i,slot,kind,sceneProfile.art?.role?.performance);
    }
-   surface.scene=new Surroundings(sceneProfile,skin,surface.host,nativeLights,environmentProfile!=null,surface.paint.Length>0&&surface.paint[0].HasProperty("_EF30Light")){V3=lighting3,Native31=lighting31,Role=sceneProfile.id,Inline=sceneVersion=="2",OptOut=sceneVersion=="0",DaySky=useDaySky,NativeVisibility=screen.GetTag("CBVisibility",false,"")=="1"};
+   bool probes=surface.paint.Length>0&&RendererCompatibility.UsesActorProbes(screen,surface.paint[0]);
+   surface.scene=new Surroundings(sceneProfile,skin,surface.host,nativeLights,environmentProfile!=null,probes){V3=lighting3,Native31=lighting31,Role=sceneProfile.id,Inline=sceneVersion=="2",OptOut=sceneVersion=="0",DaySky=useDaySky,NativeVisibility=screen.GetTag("CBVisibility",false,"")=="1"};
    if(surface.eyeL&&surface.eyeR){
     var inverse=skin.sharedMesh.bindposes;
     int l=Array.IndexOf(bones,surface.eyeL),r=Array.IndexOf(bones,surface.eyeR);

@@ -10,6 +10,8 @@
 
 ## 文件与验收
 
+变更描线、自阴影和绒毛前查 [分画风替换步骤](README.md) 和 [CBPassModules](../../SDK/Unity/Assets/Editor/CBPassModules.cs)。旧包只在兼容读取层解释，禁止改 Host1。核对默认实现、当前画风、未选中画风的编译输出，检查 `PASS MODULES`、`ISOLATION MATRIX PASS` 以及后续 Unity 日志。若需要改变公共槽位，同步检查所有已登记覆盖，复核公共摘要和默认行为。
+
 先对照 [Portrait 合成表](README.md) 检查 `CBComposite`、`portraitComposite` 和 Pass。新包由材质生成声明，拒绝不一致的配方。不要往相机加新 CRC。无声明旧包分别测带标签、无标签、未知标签和重打包。运行 [PortraitContractTests](../../SDK/Tests/IL2CPP/PortraitContractTests.cs) 后再对照 Unity 回读和实际渲染。
 
 | 顺序 | 动作 | 阻断信号 |

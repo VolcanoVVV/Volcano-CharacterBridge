@@ -17,6 +17,15 @@
 
 只有旧资源同时缺少声明与标签才走[历史六个修订的映射](../../SDK/Unity/Assets/Runtime/PortraitContract.cs)。自定义滤镜没有已验证的合成能力时保留默认值。遇到 `CB116` 检查声明拼写，`CB117` 对照实际材质，`CB118` 检查 Pass 顺序。新读者沿用 Render API 2，旧读者仍按原标签处理。
 
+## 画风只替换自己的绘制步骤
+
+公共 [ArtInk](../../SDK/Unity/Assets/ArtInk.cginc) 和 [ActorShadows](../../SDK/Unity/Assets/ActorShadows.cginc) 是可单独编译的默认实现。要改变星穹铁道宽线采样，改[星穹铁道的描线片段](../../SDK/Unity/ShaderSources/Games/StarRail/Passes/ArtInk.cginc) 中的 `TraceRings`。终末地使用自己的[描线](../../SDK/Unity/ShaderSources/Games/Endfield/Passes/ArtInk.cginc)、[接收阴影](../../SDK/Unity/ShaderSources/Games/Endfield/Passes/ActorShadows.cginc)和[绒毛通道](../../SDK/Unity/ShaderSources/Games/Endfield/Passes/FibreShell.shader.txt)。版本选择和材质属性由各自的编辑器适配器负责。
+
+1. 先找公共文件里已有的 `// @cb 名称` 和 `// @end`。这两行间是无扩展时执行的默认内容，可以为空。无需为一款画风修改默认值。
+2. 在 `ShaderSources/Games/<Key>/Passes/` 下建立同名文件，只写需要接管的片段。两条标记必须独占一行，中间放完整的局部替换。名称大小写敏感。禁止空覆盖、未知位置、嵌套、重复和标记外代码。
+3. 在 [HasPassModule](../../SDK/Unity/Assets/Editor/CBGameShader.cs) 登记该画风需要的文件。缺失应使导出失败。`CBPassModules` 先组合选中的文件，再走原有依赖检查、RestV2 适配和摘要计算。保留 Host1 原文和锁。
+4. 新版材质用 `CBInkProvider` 表明是否允许通用补描，用 `CBActorProbes` 表明是否需要角色方向采样。旧标签、旧绒毛属性和旧脸影布局的解释集中在 [RendererCompatibility](../../SDK/Unity/Assets/Runtime/RendererCompatibility.cs)。选择新效果先声明通用能力，避免给相机添加游戏名判断。
+
 ## 找到能持久保存的源码
 
 | 要找的对象 | 入口与判断 |

@@ -58,7 +58,7 @@ internal sealed class CBRenderReceipt:IPreprocessShaders {
  static string Tag(Material m,string tag)=>m.GetTag(tag,false,"");
  static float Prop(Material m,string prop)=>m.HasProperty(prop)?m.GetFloat(prop):0;
  static Vector4 Vec(Material m,string prop)=>m.HasProperty(prop)?m.GetVector(prop):Vector4.zero;
- static readonly string[] Tags={"CBGameShader","CBComposite","CBSceneResponse","CBLighting","CBScene31","CBLightModule",
+ static readonly string[] Tags={"CBGameShader","CBComposite","CBInkProvider","CBActorProbes","CBSceneResponse","CBLighting","CBScene31","CBLightModule",
   "CBLightRig","CBFaceProvider","CBFaceShadow","CBFaceLighting","CBWeather","CBRainModule","CBRest","CBVisibility","CBEnvironment"};
  static Slot Inspect(int index,Material src,Shader shader,Report receipt,Profile profile,CBStyleProfile.Slot author){
   var m=new Material(shader);

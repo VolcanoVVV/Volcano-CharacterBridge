@@ -74,13 +74,14 @@ internal sealed class CBShaderIsolation {
   // Versioned shared adapter. Check both the immutable host and the opt-in
   // implementation. Its content participates in the generated module ID.
   if(face2&&light3&&path=="PortraitSurface.cginc")return CBFaceScene.Adapt(src,CBFacePriority.Owner(key));
-  if(path=="ActorShadows.cginc"){
-   // Check Host1 above even when emitting a receiver with the new filter.
-   // Both reviewed sources participate in the role's dependency graph.
-   var receiver=Read("Assets/ActorShadows.cginc");
-   if(Digest(receiver)!="c115ed44fdbd0752b824762cb8c8d9334ccc730a2a48867eb9fa9959703bb5ff")
-    throw new InvalidDataException("Shared self shadow adapter mismatch");
-   return receiver;
+  if(path=="ActorShadows.cginc"||path=="ArtInk.cginc"){
+   // Verify the frozen ABI above and the neutral pass below. The resolved
+   // specialisation participates in the same include, Rest and digest checks.
+   var receiver=Read("Assets/"+path);
+   var expectedPass=path=="ActorShadows.cginc"?"0611bb5e068713ff56830787b420016836458c75021c9ae5e1e9f84dfb632294"
+    :"bf02ff4bb39be0b0c76088b74ed9583e0e726b784a571e7eb7a22b96e26731a1";
+   if(Digest(receiver)!=expectedPass)throw new InvalidDataException("Shared pass mismatch "+path);
+   return CBPassModules.Bind(key,path,receiver);
   }
   if(path=="CBStyles/SceneLightV2.cginc"){
    return SceneSource(light3);

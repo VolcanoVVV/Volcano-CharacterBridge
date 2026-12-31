@@ -4,7 +4,7 @@
 
 **先按任务读新手册，需要历史依据再回原文。** 主线索引对应本次 5.0 检出。SPT 4.1.6 的旧操作和维护资料随 [项目首页](../../README.md)所列的 `4.1-legacy` 分支 保存。5.0 保留的历史参考用于对照当时的参数、假设和失败案例。冲突时以当前源码、实际编入的文件和同版本实物为准。
 
-整理时登记 134 份已有资料。134 份带链接的文件均纳入版本控制，其余 0 份为可选本地稿。范围包括 Markdown、HTML、文本、许可和少量协议输入与锁。JSON、代码和原模型按各章的工作流引用。跨模块问题先查[耦合审计](../architecture/耦合审计.md)。
+整理时登记 135 份已有资料。135 份带链接的文件均纳入版本控制，其余 0 份为可选本地稿。范围包括 Markdown、HTML、文本、许可和少量协议输入与锁。JSON、代码和原模型按各章的工作流引用。跨模块问题先查[耦合审计](../architecture/耦合审计.md)。
 
 ## 第一次接手与版本判断
 
@@ -134,6 +134,7 @@
 | [SDK/Docs/绝区零渲染与物理.md](../../SDK/Docs/绝区零渲染与物理.md) | 绝区零 | 角色制作、风格与物理配合 |
 | [SDK/Docs/绝区零3.0制作复盘.md](../../SDK/Docs/绝区零3.0制作复盘.md) | 绝区零 | 3.0 的制作经验和踩坑 |
 | [SDK/Docs/绝区零Shader3.0.md](../../SDK/Docs/绝区零Shader3.0.md) | 绝区零 | 3.0 使用顺序 |
+| [SDK/Unity/ShaderSources/Games/Endfield/Passes/FibreShell.shader.txt](../../SDK/Unity/ShaderSources/Games/Endfield/Passes/FibreShell.shader.txt) | 终末地 | 绒毛 Pass 源码，仅由对应画风的编译适配器载入 |
 | [SDK/Unity/ShaderSources/Games/Zenless/3.0/Properties.txt](../../SDK/Unity/ShaderSources/Games/Zenless/3.0/Properties.txt) | 绝区零 | 3.0 属性声明，与对应生成代码核对 |
 | [SDK/Docs/绝区零Shader4.0.md](../../SDK/Docs/绝区零Shader4.0.md) | 绝区零 | 4.0 脸影版本说明 |
 | [SDK/Unity/ShaderSources/Games/Zenless/4.0/Properties.txt](../../SDK/Unity/ShaderSources/Games/Zenless/4.0/Properties.txt) | 绝区零 | 4.0 属性声明，不与 3.0 替换 |

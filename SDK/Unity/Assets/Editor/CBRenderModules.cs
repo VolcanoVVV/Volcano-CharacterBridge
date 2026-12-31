@@ -56,7 +56,9 @@ public static class CBRenderModules {
    if(rain==Rain.Off)result+="#define CB_RAIN_OFF 1\n";
    return result;
   }
-  public string Tags()=>" \"CBRainModule\"=\""+rain+"\" \"CBLightModule\"=\""+light+"\" ";
+  public string Tags()=>" \"CBRainModule\"=\""+rain+"\" \"CBLightModule\"=\""+light+"\" "+
+   "\"CBInkProvider\"=\""+(game=="WutheringWaves"?"Native":"Auto")+"\" "+
+   "\"CBActorProbes\"=\""+(game=="Endfield"?"AxisV1":"Off")+"\" ";
  }
  internal static Selection Resolve(Look v)=>new Selection(v);
  [Serializable] sealed class Receipt {

@@ -44,6 +44,9 @@ public static class CBRenderModuleTests {
   foreach(var original in CBStyleProfile.Presets){
    var v=CBGameShader.Set(original,CBGameShader.Generation.Second);
    var before=Source(v);
+   var game=CBGameShader.Key(v);
+   Require(before.Contains("\"CBInkProvider\"=\""+(game=="WutheringWaves"?"Native":"Auto")+"\""),game+" ink tag");
+   Require(before.Contains("\"CBActorProbes\"=\""+(game=="Endfield"?"AxisV1":"Off")+"\""),game+" probe tag");
    v.rainModule=Rain.SharedV2;
    var wet=Source(v);
    Require(CBRenderModules.Resolve(v).Dynamic&&wet.Contains("CB_RAIN_SHARED")&&wet.Contains("CB_RAIN_V2"),"shared");
