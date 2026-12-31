@@ -67,7 +67,7 @@ if ($ids.Count -ne 20 -or ($ids -notmatch '^[a-zA-Z][a-zA-Z0-9]+$') -or ($ids | 
     throw 'Invalid roster'
 }
 $server = 'SPT_Runtime/user/mods/CharacterBridge.Server'
-$plugins = 'BepInEx/plugins/CharacterBridgeRoles'
+$plugins = 'BepInEx/plugins/CharacterBridge/Roles'
 $core = @("$server/CharacterBridge.Server.dll",'BepInEx/plugins/CharacterBridge/CharacterBridge.dll',
           'BepInEx/plugins/CharacterBridge/CharacterBridge.API.dll')
 $coreHash = @{}

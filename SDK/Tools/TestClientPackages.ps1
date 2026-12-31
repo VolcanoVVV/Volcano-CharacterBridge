@@ -14,7 +14,7 @@ Add-Type -Path "$GameDir/BepInEx/core/Mono.Cecil.dll"
 . "$PSScriptRoot/CBLicenses.ps1"
 $version=(Get-Content "$PSScriptRoot/../VERSION" -Raw).Trim()
 $core='BepInEx/plugins/CharacterBridge'
-$dance='BepInEx/plugins/CharacterBridge.Dance'
+$dance='BepInEx/plugins/CharacterBridge/Dance'
 $expected=@{Core=@("$core/CharacterBridge.dll","$core/CharacterBridge.API.dll","$core/characterbridge-render.bundle")}
 if(!$CoreOnly){$expected.Core+='SPT_Runtime/user/mods/CharacterBridge.Server/CharacterBridge.Server.dll'}
 if($WithDance){$expected.Dance=@("$dance/CharacterBridge.Dance.dll","$dance/characterbridge-library.bundle","$dance/characterbridge-preview.bundle")}

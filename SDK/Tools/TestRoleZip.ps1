@@ -9,8 +9,10 @@ $cards=@{}
 $extensions=Get-Content -LiteralPath "$PSScriptRoot/RoleExtensions.txt"
 if($Id -in $extensions -and $Id -cnotin $extensions){throw "角色 ID 大小写错误 $Id"}
 $expected=@{}
+$legacy="BepInEx/plugins/CharacterBridgeRoles/$Id/"
+$layout=$null
 if($Id -cin $extensions){
- $client="BepInEx/plugins/CharacterBridgeRoles/$Id"
+ $client="BepInEx/plugins/CharacterBridge/Roles/$Id"
  $projects="$PSScriptRoot/../../RolePacks"
  $expected["$client/LocalRole.$Id.dll"]="$projects/$Id/bin/Release/net10.0/LocalRole.$Id.dll"
  $expected["$client/LICENSE.md"]="$projects/LICENSE.md"
@@ -30,6 +32,19 @@ try{
    }
    $cards.Add($name,$item)
    continue
+  }
+  # Historical packages can be read as data only. Never validate a legacy
+  # DLL for release, and never allow halves from two layouts to form a pair.
+  if($DataOnly -and $Id -cin $extensions){
+   $here=$null
+   if($p.StartsWith($legacy,[StringComparison]::Ordinal)){
+    $here='legacy'
+    $p="$client/"+$p.Substring($legacy.Length)
+   }elseif($p.StartsWith("$client/",[StringComparison]::Ordinal)){$here='current'}
+   if($here){
+    if($layout -and $layout -ne $here){throw "混合的新旧扩展目录 $Id"}
+    $layout=$here
+   }
   }
   if($p -cin $expected.Keys){
    if($DataOnly){$expected.Remove($p);continue}

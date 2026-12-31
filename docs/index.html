@@ -385,14 +385,16 @@ pwsh -NoProfile -File ./docs/tools/Install-Skills.ps1 -Install
 <h3 id="architecture--4">角色数据、本地插件与公共服务端</h3>
 <pre><code class="language-text">BepInEx/plugins/CharacterBridge/                 Core + API，公共渲染资源嵌入构建
 BepInEx/plugins/CharacterBridge/Portraits/volcano_&lt;id&gt;/   可选三图和 cards.txt
-BepInEx/plugins/CharacterBridgeRoles/&lt;ID&gt;/        受信任的 LocalRole.&lt;ID&gt;.dll 与声明
-BepInEx/plugins/CharacterBridge.Dance/           可选动作附属插件
+BepInEx/plugins/CharacterBridge/Roles/&lt;ID&gt;/        受信任的 LocalRole.&lt;ID&gt;.dll 与声明
+BepInEx/plugins/CharacterBridge/Dance/           可选动作附属插件
+  Travel/                                        可选旧动作位移补偿
 SPT_Runtime/user/mods/CharacterBridge.Server/    公共服务器逻辑
   Roles/&lt;ID&gt;/                                    CharacterBridge.Server.json、db、bundles.json 与资源
     bundles/volcano_&lt;id&gt;/                        head、top、bottom、hands
     bundles/characterbridge/                      &lt;id&gt;.bundle 与可选 actions/&lt;id&gt;.bundle
 </code></pre>
 <p><code>&lt;ID&gt;</code> 保留登记大小写，<code>&lt;id&gt;</code> 是对应小写键。作者原生输入 <code>ServerTemplates</code>、暂存 <code>ServerStage</code> 与玩家可装的 <code>Roles</code> 目录不能互换。服务器登记数据提供资源索引，客户端通过 SPT 内容接口发现资源。客户端插件、设置与可选卡片仍需按安装清单在相应客户端提供。不要假定联机时每台机器的 BepInEx 目录会同步。</p>
+<p><strong>迁移和回退</strong>　关闭两端，备份当前安装与配置。将旧 <code>plugins/CharacterBridgeRoles</code> 和 <code>plugins/CharacterBridge.Dance</code> 移出 <code>plugins</code>，改目录名仍可能被扫描。新包装入上述路径。旧的 <code>Travel</code> 要保留，按<a href="../SDK/Docs/Dance.md">动作说明</a>校验后放到新位置。不要用旧角色 ZIP 覆盖新安装。合并包只从本次验收的 Core、Dance 和登记的本地 DLL 组装，不改变分包的依赖方向。回退时离线换回整组核心、API 和原扩展，恢复原目录和配置，每个插件只保留一个活动副本。</p>
 <h3 id="architecture--5">通用、专属与私有渲染</h3>
 <ul>
 <li><strong>所有画风需要新的天空采样</strong>。客户端采样一次并定义空间、单位、缺省和失效回收。通用渲染层消费中性数据。画风按自己的响应函数着色。先用两个独立样例证明公共需求。</li>
@@ -3008,6 +3010,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 <article data-group="ai" id="runtime-ai" tabindex="-1" aria-label="运行时取证"><div class="chapter"><span>AI 执行　/　05</span><a href="runtime/AI.md">Markdown 源文件 ↗</a></div>
 <h1>客户端与服务端排查执行书</h1>
 <p><a href="#runtime">机制和症状</a> · <a href="#architecture-ai">改动边界</a> · <a href="#qa-ai">交付证据</a></p>
+<p>查路径先看<a href="#architecture">安装树</a>。扩展、Dance 与卡片分别归客户端核心目录下的 <code>Roles</code>、<code>Dance</code>、<code>Portraits</code>。加载器递归扫描，双份 GUID 先查新旧目录并存。旧角色 ZIP 只能用 <code>-DataOnly</code> 读取数据和卡片，不把旧 DLL 导入安装或标记为通过发行校验。角色导出使用专用 Unity 副本，验证导出后 <code>-SkipUnity</code> 仍可复用同一份输入。</p>
 <ol>
 <li><strong>确定对象</strong>。记录本次请求属于纯调查、代码修改、构建、离线注册、安装或实机中的哪些。核对 <code>git rev-parse HEAD</code>、工作树、SDK 版本、已安装 DLL 与新日志时间。未授权部署不覆盖游戏。按本项目约定，进战局由玩家手动执行。</li>
 <li><strong>确定编译路径</strong>。读 <code>SDK/Client/CharacterBridge.csproj</code>、<code>Il2Cpp.props</code>、<code>RuntimeItems.props</code>、<code>Client/IL2CPP/BridgePlugin.cs</code>。找到真实注册点、回调、对象、入口和恢复。不要默认复用旧 Mono 补丁，别把 interop 包装方法的实现当原生逻辑。无法解析的 ICall 要记录具体签名和替代能力，不能在每帧反复抛异常。</li>

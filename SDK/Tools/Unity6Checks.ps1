@@ -13,10 +13,46 @@ function Assert-CbCoreInput([string]$Path, [string]$Digest, [switch]$IsolatedCop
     if ($IsolatedCopy) { [IO.File]::WriteAllBytes($Path,$canonical) }
 }
 
+function Initialize-CbUnity6Project {
+    param([string]$Sdk,[string]$Work,[switch]$VerifyInputs,[switch]$BuildBundles)
+    Assert-CbPlainPath $Work -IgnorePins
+    if (Test-Path -LiteralPath (Join-Path $Work 'Unity')) { throw "Expected a fresh staging directory $Work" }
+    # Only tracked SDK input paths. Never open the source project, pull Library into
+    # the copy or import other characters from a populated author workstation.
+    $files = 0
+    Assert-CbPlainPath "$sdk/SHA256SUMS.txt" -IgnorePins
+    foreach ($line in [IO.File]::ReadLines("$sdk/SHA256SUMS.txt")) {
+        if ($line -cnotmatch '^[a-fA-F0-9]{64}  (.+)$') { throw 'Malformed SDK checksum entry' }
+        $path = $Matches[1]
+        if ($path -cnotmatch '^Unity/(Assets|Packages|ProjectSettings|ShaderSources)/') { continue }
+        if ($path -match '(^|/)\.\.?(/|$)|//|[ .](/|$)|[\\:]') { throw "Invalid SDK input $path" }
+        $source = Join-Path $sdk $path
+        Assert-CbPlainPath $source -IgnorePins
+        $target = Join-Path $work $path
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+        [IO.File]::Copy($source, $target, $false)
+        if ($VerifyInputs -and $BuildBundles) {
+            Assert-CbCoreInput $target $line.Substring(0,64) -IsolatedCopy
+        } elseif ($VerifyInputs -and (Get-FileHash -LiteralPath $target).Hash -ne $line.Substring(0,64)) {
+            throw "SDK input checksum mismatch: $path"
+        }
+        $files++
+    }
+    $project = Join-Path $work 'Unity'
+    foreach ($rel in 'ProjectSettings/ProjectVersion.txt','Packages/manifest.json','Assets/Editor/ClientResources.cs') {
+        if (!(Test-Path -LiteralPath "$project/$rel" -PathType Leaf)) { throw "Missing project input $rel" }
+    }
+    Write-Host "Copied $files SDK inputs"
+    if (!(Select-String -LiteralPath "$project/ProjectSettings/ProjectVersion.txt" -Pattern '^m_EditorVersion: 6000\.5\.7f1$' -Quiet)) {
+        throw 'The copied project must target Unity 6000.5.7f1 before import.'
+    }
+}
+
 function Invoke-CbUnity6 {
     param(
         [string]$Editor, [string]$Workspace, [string]$Step, [string]$Method,
-        [string[]]$Expected, [ValidateRange(60,3600)][int]$TimeoutSeconds = 900
+        [string[]]$Expected, [ValidateRange(60,3600)][int]$TimeoutSeconds = 900,
+        [hashtable]$Parameters = @{}
     )
     $project = Join-Path $Workspace 'Unity'
     $log = Join-Path $Workspace "$Step.log"
@@ -25,6 +61,12 @@ function Invoke-CbUnity6 {
     }
     $arguments = '-batchmode -quit -accept-apiupdate -force-d3d11 -projectPath "' + $project +
                  '" -executeMethod ' + $Method + ' -logFile "' + $log + '"'
+    foreach($pair in $Parameters.GetEnumerator()){
+        if($pair.Key -cnotmatch '\A-cb[A-Za-z]+\z' -or $pair.Value -match '["\x00-\x1f]|\\$'){
+            throw "Invalid Unity parameter $($pair.Key)"
+        }
+        $arguments += ' ' + $pair.Key + ' "' + $pair.Value + '"'
+    }
     $process = Start-Process -FilePath $Editor -ArgumentList $arguments -WindowStyle Hidden -PassThru
     Write-Host "Unity $Method PID $($process.Id) log $log"
     if (!$process.WaitForExit($TimeoutSeconds * 1000)) {

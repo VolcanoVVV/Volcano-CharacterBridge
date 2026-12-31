@@ -15,7 +15,7 @@ from SourceProject import SDK, safe
 from Verify import shader_payload, unity6
 
 SERVER = "SPT_Runtime/user/mods/CharacterBridge.Server/Roles/"
-CLIENT = "BepInEx/plugins/CharacterBridgeRoles/"
+CLIENT = "BepInEx/plugins/CharacterBridge/Roles/"
 NOTICE = "CharacterBridge-Licenses/"
 MULTI = "CB-Roles-5.0-20.zip"
 CORE = "CB-Client-5.0-Preview.zip"

@@ -27,6 +27,10 @@ CharacterBridge 将 SPT 的原生动作映射到独立的角色展示骨架，�
 
 默认 `./Build.ps1` 生成核心和共享服务端，`-CoreOnly` 省去服务端。`-WithDance` 另出舞蹈包，`-WithRoles` 编译登记的角色扩展，角色模型需另行制作。结果在 `SDK/Build/Packages/` 下。生成包不会安装到游戏。首次构建请让 Unity 生成资源，`-SkipUnity` 只复用已验证且匹配的输入。
 
+希望一次安装所选模块，可运行 `./Build.ps1 -WithRoles -WithDance -Unified`。原有分包保留，另在本次构建的 `Install/` 生成校验过的合包。`-Unified` 只合并所选组件，不收集本机模型、动作、账号或缓存。`-WithRoles` 在合包中放入登记的八个本地扩展和各自许可。只需要个别扩展时用相应的单角色包。通用许可在包根 `CharacterBridge-Licenses/` 单独保留。
+
+客户端统一装入 `BepInEx/plugins/CharacterBridge/`，服务端统一装入 `SPT_Runtime/user/mods/CharacterBridge.Server/`。从旧版升级前退出两端，先备份。旧的 `CharacterBridgeRoles` 与 `CharacterBridge.Dance` 目录应连同旧 DLL 移出插件扫描范围，不能让加载器同时发现两版。保留自备的位移数据、配置和原件。目录、回退和逐项核验见[模块界限](docs/architecture/界限.md)。
+
 ## 使用与限制
 
 P5 Workshop 仅供开发验证。账号选择、自定义和总览已确认 Portrait 实机显示。按 **左 Ctrl + F11** 打开角色工坊。新配置默认开启总览绑定，沿用旧配置时请检查「诊断 → 总览绑定」。切换套装或语音会写入服务端档案，请先备份。P5.1 至 P5.8 已完成离线回归。战局已验证达妮娅第一人称相机提交和正常离场释放。环境设备、语音及可选 [Dance](SDK/Docs/Dance.md) 等待[合并实机验收](VERIFY.md#p58--离线回归与合并实机验收)。验证包与旧版共用插件 GUID，请在独立的 5.0 测试环境使用。[4.1.6 源码快照](https://github.com/VolcanoVVV/Volcano-CharacterBridge/tree/fd2d39a0b66a05e521c6339158fd0f140eb9e8c9) 可从历史提交获取。

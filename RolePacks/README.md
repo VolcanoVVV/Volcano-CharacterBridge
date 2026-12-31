@@ -31,7 +31,7 @@
 将对应角色的 ZIP 解压到游戏根目录。若使用专属扩展，归档会同时写入以下两个位置。
 
 - `SPT_Runtime/user/mods/CharacterBridge.Server/Roles/<ID>/` 存放角色数据与资源。
-- `BepInEx/plugins/CharacterBridgeRoles/<ID>/` 存放本角色的 `LocalRole.<ID>.dll` 和许可文件。角色包不包含核心、共享服务端或舞蹈插件。
+- `BepInEx/plugins/CharacterBridge/Roles/<ID>/` 存放本角色的 `LocalRole.<ID>.dll` 和许可文件。角色包不包含核心、共享服务端或舞蹈插件。
 
 曾经安装过合集的玩家，请先关闭游戏，将插件目录下旧的同名 DLL 移到扫描目录之外，避免根目录和角色子目录同时加载。卸载时移出该角色对应的两个目录。多人使用时每台客户端都要安装对应扩展，SPT 资源分发不会自动安装 BepInEx 插件。
 

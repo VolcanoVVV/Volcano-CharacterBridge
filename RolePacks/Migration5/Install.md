@@ -8,11 +8,13 @@
 - 退出游戏和服务端，先备份原有同名文件。角色包与配套客户端要一起更新，避免原来的同名资源冲突和旧客户端无法读取新缩略图。
 - `CB-Client-5.0-Preview.zip` 提供本批次的 5.0 客户端。已有本批验证的 API 1.2.0 时只需按目录结构更新 `BepInEx/plugins/CharacterBridge/CharacterBridge.dll`，保留现有 API、服务端、配置、存档与通用动作包。压缩包另含匹配的 API 和许可说明。
 - `CB-Roles-5.0-20.zip` 包含 20 个角色、8 个独立客户端扩展与 60 张透明方图。将其按目录结构解压到 5.0 游戏根目录。也可只安装 `Roles` 下的单角色 ZIP。若上一版装过多个角色，请一同更新所有旧角色，避免旧包之间继续冲突。
-- 角色数据位于 `SPT_Runtime/user/mods/CharacterBridge.Server/Roles/<ID>`，扩展位于 `BepInEx/plugins/CharacterBridgeRoles/<ID>`，缩略图位于 `BepInEx/plugins/CharacterBridge/Portraits/volcano_<小写ID>`。佩丽卡包含专属动作。不要同时注册同一 ID 的另一份角色数据。
+- 角色数据位于 `SPT_Runtime/user/mods/CharacterBridge.Server/Roles/<ID>`，扩展位于 `BepInEx/plugins/CharacterBridge/Roles/<ID>`，缩略图位于 `BepInEx/plugins/CharacterBridge/Portraits/volcano_<小写ID>`。佩丽卡包含专属动作。不要同时注册同一 ID 的另一份角色数据。
 - `CB-Models-Shaders-Unity6.zip` 是单独的编辑工程。解压后用 Unity 6000.5.7f1 打开其中的 `SDK/Unity`。菜单 **CharacterBridge → 5.0 角色** 可校验全部、构建选中角色或全部重建。详见工程内的 README。
 - `SHA256SUMS.txt` 覆盖交付目录，`Installed.sha256` 对应合包解压后的路径与校验值，`Roles/SHA256SUMS.txt` 对应 20 个独立 ZIP。
 
 ## 预览选择
+
+从旧 5.0 布局迁移时，先关闭客户端与服务端，将原 `BepInEx/plugins/CharacterBridgeRoles` 和 `BepInEx/plugins/CharacterBridge.Dance` 备份到插件扫描范围以外，核对新包的 `CharacterBridge/Roles` 和 `CharacterBridge/Dance`。旧目录中的自备数据应保留。客户端与 API 使用同一构建的配对文件，避免重复加载。
 
 在 CharacterBridge 的 **渲染 → 角色缩略图** 中选择模式，切换后重新打开界面。设置不改变全身 3D 模型、装备或战局骨骼。
 

@@ -8,7 +8,7 @@ $ErrorActionPreference='Stop'
 $sdk=Split-Path -Parent $PSScriptRoot
 $validate="$sdk/Tools/TestRoleZip.ps1"
 & $validate -Archive $Archive -Id $Id
-$prefix="BepInEx/plugins/CharacterBridgeRoles/$Id/"
+$prefix="BepInEx/plugins/CharacterBridge/Roles/$Id/"
 $expected=$prefix+"LocalRole.$Id.dll"
 $work=Join-Path $sdk ('Logs/RoleZipTests/'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
@@ -25,6 +25,8 @@ try{
   valid=$null
   missing='缺少对应角色扩展或许可'
   wrongId='禁止的角色包条目'
+  legacy='禁止的角色包条目'
+  mixed='禁止的角色包条目'
   tampered='扩展校验失败'
   missingLicense='缺少对应角色扩展或许可'
   extraDll='禁止的角色包条目'
@@ -42,7 +44,10 @@ try{
      if($case -ne 'staleModel' -and $key.StartsWith($cards,[StringComparison]::Ordinal)){continue}
     if($case -eq 'missing' -and $key -ceq $expected){continue}
     if($case -eq 'missingLicense' -and $key -ceq ($prefix+'LICENSE.md')){continue}
-    if($case -eq 'wrongId' -and $key -ceq $expected){$key='BepInEx/plugins/CharacterBridgeRoles/Other/LocalRole.Other.dll'}
+    if($case -eq 'wrongId' -and $key -ceq $expected){$key='BepInEx/plugins/CharacterBridge/Roles/Other/LocalRole.Other.dll'}
+    if($case -eq 'legacy' -or ($case -eq 'mixed' -and $key -ceq $expected)){
+     $key=$key.Replace($prefix,"BepInEx/plugins/CharacterBridgeRoles/$Id/")
+    }
     $out=$zip.CreateEntry($key).Open()
     $inStream=$entry.Open()
     try{
@@ -65,6 +70,11 @@ try{
   $reason=$cases[$case]
   if(($reason -and (!$errorMessage -or !$errorMessage.StartsWith("$reason ",[StringComparison]::Ordinal))) -or
      (!$reason -and $errorMessage)){throw "Unexpected result for $case $errorMessage"}
+  if($case -eq 'legacy'){& $validate -Archive $path -Id $Id -DataOnly | Out-Null}
+  if($case -eq 'mixed'){
+   try{& $validate -Archive $path -Id $Id -DataOnly | Out-Null; throw 'Accepted mixed client directories'}
+   catch{if($_.Exception.Message -notlike '混合的新旧扩展目录 *'){throw}}
+  }
   Write-Host "ROLE EXTENSION TEST PASS $case $errorMessage"
  }
 }finally{$source.Dispose()}

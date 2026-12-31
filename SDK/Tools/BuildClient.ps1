@@ -8,6 +8,7 @@ param(
     [switch] $WithDance,
     [string] $TravelDirectory,
     [switch] $WithRoles,
+    [switch] $Unified,
     [switch] $CoreOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -132,7 +133,7 @@ $hashes | Select-Object -First 6 | Set-Content -LiteralPath "$run/Core.sha256" -
 $archives = @($zip)
 if ($WithDance) {
     $optional = "$run/Dance"
-    $path = "$optional/BepInEx/plugins/CharacterBridge.Dance"
+    $path = "$optional/BepInEx/plugins/CharacterBridge/Dance"
     [void][IO.Directory]::CreateDirectory($path)
     Copy-Item -LiteralPath "$danceBin/CharacterBridge.Dance.dll" -Destination $path
     foreach ($part in 'library','preview') {
@@ -151,9 +152,14 @@ if ($WithDance) {
     $archives += $addon
 }
 & "$PSScriptRoot/TestClientPackages.ps1" -Directory $run -GameDir $GameDir -Foundation -CoreOnly:$CoreOnly -WithDance:$WithDance -TravelDirectory $TravelDirectory
+if ($Unified) {
+    . "$PSScriptRoot/InstallArchive.ps1"
+    $extra = if ($WithRoles) { $extensions } else { @() }
+    $archives += New-CbInstallArchive -Run $run -Version $version -Packages $archives -Extensions $extra
+}
 $checks = foreach ($archive in $archives) {
     $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
     Write-Host "P5 workshop preview | $archive | SHA256 $hash"
-    "$hash  $([IO.Path]::GetFileName($archive))"
+    "$hash  $([IO.Path]::GetRelativePath($run,$archive).Replace('\','/'))"
 }
 $checks | Set-Content -LiteralPath "$run/SHA256.txt" -Encoding utf8

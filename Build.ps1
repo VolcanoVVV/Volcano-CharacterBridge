@@ -8,6 +8,7 @@ param(
     [switch] $WithDance,
     [string] $TravelDirectory,
     [switch] $WithRoles,
+    [switch] $Unified,
     [switch] $CoreOnly
 )
 & (Join-Path $PSScriptRoot 'SDK/Tools/BuildClient.ps1') @PSBoundParameters

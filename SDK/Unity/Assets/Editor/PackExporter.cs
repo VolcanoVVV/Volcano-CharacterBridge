@@ -120,7 +120,7 @@ public static class PackExporter {
   string dll="../../RolePacks/"+id+"/bin/Release/net10.0/"+name+".dll";
   if(!File.Exists(dll)||System.Reflection.AssemblyName.GetAssemblyName(Path.GetFullPath(dll)).Name!=name)
    throw new InvalidDataException("Build the matching extension first: ./Build.ps1 -WithRoles ("+id+")");
-  string folder="BepInEx/plugins/CharacterBridgeRoles/"+id+"/";
+  string folder="BepInEx/plugins/CharacterBridge/Roles/"+id+"/";
   result.Add(folder+name+".dll",File.ReadAllBytes(dll));
   result.Add(folder+"LICENSE.md",File.ReadAllBytes("../../RolePacks/LICENSE.md"));
   return result;

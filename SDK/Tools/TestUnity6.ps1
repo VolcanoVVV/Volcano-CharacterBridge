@@ -29,35 +29,8 @@ $work = Join-Path $sdk "Build/Unity6-$([guid]::NewGuid().ToString('N').Substring
 New-Item -ItemType Directory -Path $work | Out-Null
 Write-Host "Unity check directory $work"
 
-# Only tracked SDK input paths. Never open the source project, pull Library into
-# the copy or import other characters from a populated author workstation.
-$files = 0
-Assert-CbPlainPath "$sdk/SHA256SUMS.txt" -IgnorePins
-foreach ($line in [IO.File]::ReadLines("$sdk/SHA256SUMS.txt")) {
-    if ($line -cnotmatch '^[a-fA-F0-9]{64}  (.+)$') { throw 'Malformed SDK checksum entry' }
-    $path = $Matches[1]
-    if ($path -cnotmatch '^Unity/(Assets|Packages|ProjectSettings|ShaderSources)/') { continue }
-    if ($path -match '(^|/)\.\.?(/|$)|//|[ .](/|$)|[\\:]') { throw "Invalid SDK input $path" }
-    $source = Join-Path $sdk $path
-    Assert-CbPlainPath $source -IgnorePins
-    $target = Join-Path $work $path
-    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
-    [IO.File]::Copy($source, $target, $false)
-    if ($VerifyInputs -and $BuildBundles) {
-        Assert-CbCoreInput $target $line.Substring(0,64) -IsolatedCopy
-    } elseif ($VerifyInputs -and (Get-FileHash -LiteralPath $target).Hash -ne $line.Substring(0,64)) {
-        throw "SDK input checksum mismatch: $path"
-    }
-    $files++
-}
+Initialize-CbUnity6Project -Sdk $sdk -Work $work -VerifyInputs:$VerifyInputs -BuildBundles:$BuildBundles
 $project = Join-Path $work 'Unity'
-foreach ($rel in 'ProjectSettings/ProjectVersion.txt','Packages/manifest.json','Assets/Editor/ClientResources.cs') {
-    if (!(Test-Path -LiteralPath "$project/$rel" -PathType Leaf)) { throw "Missing project input $rel" }
-}
-Write-Host "Copied $files SDK inputs"
-if (!(Select-String -LiteralPath "$project/ProjectSettings/ProjectVersion.txt" -Pattern '^m_EditorVersion: 6000\.5\.7f1$' -Quiet)) {
-    throw 'The copied project must target Unity 6000.5.7f1 before import.'
-}
 if ($RecipeEditor) {
     # Compile one local recipe at a time. Never import project settings, DLLs,
     # build targets, models or old runtime modules from the source project.
