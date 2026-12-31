@@ -15,6 +15,7 @@ public sealed class BridgePlugin : BasePlugin
     public const string Id = "com.volcano.characterbridge";
     private static BridgePlugin owner;
     private ClientSession session;
+    private RoleExtensionHost roleExtensions;
     internal static WorkshopRuntime Workshop => owner?.session?.Workshop;
     private Action detach;
 
@@ -29,10 +30,15 @@ public sealed class BridgePlugin : BasePlugin
 
         try
         {
+            // AssemblyVersion stays stable for existing Workshop consumers. Diagnose
+            // a stale companion before creating anything that relies on the new API.
+            if (typeof(API.Workshop).Assembly.GetType("CharacterBridge.API.RoleExtensions") == null)
+                throw new InvalidOperationException("Update CharacterBridge.dll and CharacterBridge.API.dll together (API 1.3.0 required).");
             if (ConfigMigration.CopyIfMissing(Config.ConfigFilePath))
                 Config.Reload();
 
             session = new ClientSession(Config, bundleCount, message => Log.LogInfo(message), End, discovery);
+            roleExtensions = new RoleExtensionHost();
             API.Workshop.Report = message => Log.LogWarning(message);
             detach = attach(session) ?? throw new InvalidOperationException("Missing driver cleanup.");
             Log.LogInfo($"CharacterBridge {BridgeRelease.Version} IL2CPP loaded. P5 workshop preview.");
@@ -64,7 +70,7 @@ public sealed class BridgePlugin : BasePlugin
         if (!ReferenceEquals(owner, this)) return;
         session = null;
         detach = null;
-        try { API.Workshop.Clear(); }
+        try { roleExtensions?.Dispose(); roleExtensions = null; API.Workshop.Clear(); }
         finally { Interlocked.CompareExchange(ref owner, null, this); }
     }
 

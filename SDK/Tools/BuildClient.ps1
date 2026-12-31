@@ -87,6 +87,8 @@ $test = "$sdk/Tests/IL2CPP"
 if ($LASTEXITCODE) { throw 'IL2CPP compilation failed' }
 & dotnet "$test/bin/Release/net10.0/ClientLifecycleTests.dll" $GameDir
 if ($LASTEXITCODE) { throw 'IL2CPP lifecycle checks failed' }
+$candidate="$test/bin/Release/net10.0/CharacterBridge.dll"
+& "$PSScriptRoot/Test-RoleContract.ps1" -GameDir $GameDir -Assembly $candidate
 if ($WithDance) {
     & dotnet build "$sdk/Dance/CharacterBridge.Dance.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$GameDir" "-p:ClientResources=$resources"
     if ($LASTEXITCODE) { throw 'Dance IL2CPP compilation failed' }
@@ -98,6 +100,10 @@ if ($WithRoles) {
     # Build trusted local plugins for their individual role archives. The
     # core ZIP must keep working without any role plugin installed.
     & "$PSScriptRoot/BuildRoleExtensions.ps1" -GameDir $GameDir -ClientResources $resources
+    $extensions=@(Get-Content -LiteralPath "$PSScriptRoot/RoleExtensions.txt" | ForEach-Object {
+        "$sdk/../RolePacks/$_/bin/Release/net10.0/LocalRole.$_.dll"
+    })
+    & "$PSScriptRoot/TestExtensionAbi.ps1" -GameDir $GameDir -Assembly $candidate -ExtensionFile $extensions
     & dotnet "$test/bin/Release/net10.0/ClientLifecycleTests.dll" $GameDir --local-roles
     if ($LASTEXITCODE) { throw 'Role extension regression' }
 }

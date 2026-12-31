@@ -8,7 +8,8 @@ $env:CB_GAME=(Resolve-Path $GameDir).Path
 $env:UseSharedCompilation='false'
 & dotnet run --project "$PSScriptRoot/../Tests/Compatibility/CompatibilityTests.csproj" -c Release
 if($LASTEXITCODE){throw '接口或设置迁移测试失败'}
-if(Test-Path -LiteralPath "$GameDir/BepInEx/plugins/CharacterBridgeRoles"){
+if((Test-Path -LiteralPath "$GameDir/BepInEx/plugins/CharacterBridge/Roles") -or
+   (Test-Path -LiteralPath "$GameDir/BepInEx/plugins/CharacterBridgeRoles")){
  & "$PSScriptRoot/TestExtensionAbi.ps1" -GameDir $GameDir
 }
 $proj=(Resolve-Path -LiteralPath $Project).Path

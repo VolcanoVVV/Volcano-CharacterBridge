@@ -27,7 +27,10 @@ foreach($role in $Id){
         $attrs=@($plugins[0].CustomAttributes | Where-Object { $_.AttributeType.FullName -eq 'BepInEx.BepInPlugin' })
         $dependency=@($plugins[0].CustomAttributes | Where-Object { $_.AttributeType.FullName -eq 'BepInEx.BepInDependency' -and $_.ConstructorArguments[0].Value -ceq 'com.volcano.characterbridge' })
         if ($dependency.Count -ne 1 -or $dependency[0].ConstructorArguments[1].Value -ne '0.9.0') { throw "Invalid Core requirement for $role" }
-        if($dll.Name.Name -cne $name -or 'CharacterBridge' -notin $refs -or $refs -like 'CharacterBridge.Dance*' -or
+        $apiOnly=([xml](Get-Content -LiteralPath $project -Raw)).Project.PropertyGroup.ApiOnly -eq 'true'
+        $expected=if($apiOnly){'CharacterBridge.API'}else{'CharacterBridge'}
+        $internal=@($refs | Where-Object { $_ -match '^(?:CharacterBridge|LocalRole)(?:\.|$)' })
+        if($dll.Name.Name -cne $name -or $internal.Count -ne 1 -or $internal[0] -cne $expected -or
            $attrs.Count -ne 1 -or $attrs[0].ConstructorArguments[0].Value -cne "local.characterbridge.$($role.ToLowerInvariant())"){
             throw "Invalid extension identity or dependencies for $role"
         }

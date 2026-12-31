@@ -18,7 +18,7 @@ public abstract class RoleModule {
   installed.Add(id,provider);
  }
  public static void Unregister(string id,RoleModule provider){
-  if(Find(id)==provider)installed.Remove(id);
+  if(provider!=null&&ReferenceEquals(Find(id),provider))installed.Remove(id);
  }
  public static RoleModule Find(string id)=>id!=null&&installed.TryGetValue(id,out var m)?m:null;
  public virtual void Configure(Profile p){}

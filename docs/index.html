@@ -288,7 +288,7 @@ pwsh -NoProfile -File ./docs/tools/Install-Skills.ps1 -Install
                                    ↓
                  验收过的角色数据和资源 → SharedServer 注册 / 校验 / 工坊读写
                                             ↓  SPT 资源索引与角色身份
-本机 RoleModule → 客户端会话 → 角色发现与生命周期 → Runtime 双骨架 / 材质 / 表演
+本机 RoleExtensions 或 RoleModule → 客户端会话 → 角色发现与生命周期 → Runtime 双骨架 / 材质 / 表演
 受信任 API 订阅 ↗                  ↓
 可选 Dance / 外部适配器         预览、世界、手部、观察设备各自的相机提交与恢复
 </code></pre>
@@ -401,6 +401,7 @@ SPT_Runtime/user/mods/CharacterBridge.Server/    公共服务器逻辑
 <li><code>Toon</code> 与 <code>Portrait</code> 描述着色与绘制用途。相机和资源绑定由客户端决定。天气由场景提供，湿润比例由材质与角色状态消费。卡片是预烘焙图片，三者不可互相代替。</li>
 </ul>
 <h3 id="architecture--6">编辑器钩子、实例运动与通用协议</h3>
+<p>本机角色能力按配方、<a href="../RolePacks/README.md">公开接口</a>、核心钩子依次判断。工坊柔体预设可选 <code>ApiOnly</code>。<code>RoleExtensions</code> 和旧 <code>RoleModule</code> 共用一个注册表，每人一个提供者。核心只把匹配的预设复制到各自实例，不保存角色名称、物理值或前缀。需要取得网格或驱动骨骼才使用下方的完整钩子。</p>
 <ul>
 <li><code>RoleAuthoring</code> 在构建时提供 <code>Prepare / MeshReady / Initialize / Upgrade / BeforeBake</code>。首次初始化和旧配方升级分别测试。不要用运行时每帧代码重做静态贴图烘焙。</li>
 <li><code>RoleModule</code> 按 ID 注册。检查 <code>Configure / Tune / PrepareMesh / CreateFirstPerson / CreateMotion</code>。返回新网格时所有权留在插件。<code>RoleMotion</code> 处理单实例运动与恢复，状态不得在同 ID 的两个视图间共享。缺少依赖或返回空时保留通用路径。</li>
@@ -463,11 +464,20 @@ if ($LASTEXITCODE) { throw &quot;保留并检查 $lab&quot; }
 <p><strong>脱离测试只在独立副本做。</strong> 关闭效果、停止实例、移出 DLL、移开已注册角色和删除源码是不同操作。切回已备份的原版选择并确认保存后才处理档案依赖。未授权真实安装或写档时，止于隔离验证。必要的同步改动应以契约为单位提交，避免把没有依赖关系的调整绑在一起。</p>
 </article>
 <article data-group="human" id="coupling" tabindex="-1" aria-label="模块耦合审计"><div class="chapter"><span>开发者　/　03</span><a href="architecture/%E8%80%A6%E5%90%88%E5%AE%A1%E8%AE%A1.md">Markdown 源文件 ↗</a></div>
-<h1>5.0 模块耦合审计</h1><nav class="outline" aria-label="本章小节"><a href="#coupling--1">一　实际编译和交付关系</a><a href="#coupling--3">二　优先处理的耦合</a><a href="#coupling--9">三　复现过的注册问题与修复</a><a href="#coupling--12">四　如何复核与判读</a></nav>
+<h1>5.0 模块耦合审计</h1><nav class="outline" aria-label="本章小节"><a href="#coupling--1">整改后复核</a><a href="#coupling--2">原始审计记录</a><a href="#coupling--3">一　实际编译和交付关系</a><a href="#coupling--5">二　优先处理的耦合</a><a href="#coupling--11">三　复现过的注册问题与修复</a><a href="#coupling--14">四　如何复核与判读</a></nav>
 <p><a href="#architecture">模块界限</a> · <a href="#architecture-ai">AI 复核</a> · <a href="#change">变更与回退卡</a> · <a href="tools/Test-ModuleBoundaries.ps1">实际检查器</a></p>
-<p><strong>结论</strong>　核心、共享服务端、舞蹈和角色插件可以分开交付。核心和服务端都能在移除其他模块源码后单独编译。8 个本地角色插件仍直接依赖核心实现。最容易造成跨角色回归的是合成规则、装备画风表、共用着色文件里的画风分支，以及打包工具对私有源码结构的依赖。</p>
+<h2 id="coupling--1">整改后复核</h2>
+<p>首轮审计范围截至 <code>e793b34</code>。下文保留当时的依赖、行号和复现条件，供后续对照。当前状态优先看本节和<a href="#architecture">模块界限</a>。</p>
+<ul>
+<li><strong>Portrait</strong>　新资源在导出和绑定时核对合成能力、材质标签和实际 Pass。老资源仅在无声明、无标签时命中六条历史映射。参见<a href="../SDK/Unity/Assets/Runtime/PortraitContract.cs">合成契约</a>。该检查不能推断实机相机曝光或场景物件剔除。</li>
+<li><strong>画风</strong>　由各画风声明增量 Pass，公共墨线和角色阴影使用中性缺省。八种画风的 Toon、Portrait、场景开关、静止姿态、两种雨水路径编译通过。保留<a href="../SDK/Unity/Assets/Runtime/RendererCompatibility.cs">兼容入口</a>解释旧资源。冻结宿主仍独立维护。着色器编译通过不等于视觉验收。</li>
+<li><strong>角色插件</strong>　八个插件中伊冯直接引用公共 API，其余七个仍直接引用核心。原有 423 条接口记录保留，新增 16 条。验证了改动前与改动后各八个 DLL 的实际引用、新伊冯对核心的直接引用数为零。过期 API、重复扩展和跨滑块串值均有检查。旧插件仍需核心实现，未对外承诺任意第三方 DLL 的全部二进制兼容。</li>
+</ul>
+<p><a href="../SDK/Tools/Test-RoleContract.ps1">签名检查</a>在核心构建时比较<a href="../SDK/Tools/RoleContract.abi">基线</a>，覆盖公共 API、旧扩展入口和原有八个插件使用的 23 种核心类型。新增也需明确审查。<code>-WithRoles</code> 另对实际编译的插件执行<a href="../SDK/Tools/TestExtensionAbi.ps1">引用检查</a>。可传 <code>-Assembly</code>、<code>-ApiAssembly</code>、<code>-ExtensionFile</code> 指定要比较的成对核心与插件数组。不指定扩展路径时扫描安装目录，<code>-VerifyInstalledApi</code> 才改用已安装 API。引用检查不执行 DLL。实际注册、工坊配置读写和卸载由生命周期测试承担。</p>
+<h2 id="coupling--2">原始审计记录</h2>
+<p><strong>当时结论</strong>　核心、共享服务端、舞蹈和角色插件可以分开交付。核心和服务端都能在移除其他模块源码后单独编译。8 个本地角色插件直接依赖核心实现。最容易造成跨角色回归的是合成规则、装备画风表、共用着色文件里的画风分支，以及打包工具对私有源码结构的依赖。</p>
 <p>本次检查对应本页入库时的 0.9.0 / SPT 5.0.0 RELEASE / Unity 6000.5.7f1，受光版本 3.5.1。按同一提交阅读代码，文中的行号是定位提示。4.1.6 使用<a href="../README.md">项目首页</a>所列的 <code>4.1-legacy</code> 分支。下面区分已运行的试验、按源码可推出的触发条件、尚未观察的风险。</p>
-<h2 id="coupling--1">一　实际编译和交付关系</h2>
+<h2 id="coupling--3">一　实际编译和交付关系</h2>
 <p>用 Release 的 MSBuild <code>Compile</code>、<code>ProjectReference</code>、<code>Reference</code> 与最终 PE 的 <code>AssemblyRef</code> 交叉核对。共 12 个生产程序集，254 次源码编入，去重后 253 个文件。统计不含 SDK 自动生成的编译单元、测试、Unity 编辑器程序集及历史项目。箭头表示左侧需要右侧。</p>
 <pre><code class="language-text">LocalRole.&lt;ID&gt; × 8 ──┐
                       ├──→ CharacterBridge ──→ CharacterBridge.API
@@ -580,44 +590,44 @@ CharacterBridge.Server ──→ SPTarkov.DI / SPTarkov.Server.Core
 </tr>
 </tbody>
 </table></div>
-<h3 id="coupling--2">哪些目录容易造成误判</h3>
+<h3 id="coupling--4">哪些目录容易造成误判</h3>
 <ul>
 <li><a href="../SDK/Client/CharacterBridge.csproj">客户端工程</a> 禁用默认编入。<code>SDK/Client</code> 顶层有 23 个 C# 文件未进入当前核心，例如 <code>BodyFit.cs</code>、<code>Plugin.cs</code>。先看检查器 JSON 中的 <code>Sources</code> 与 <code>ExcludedClientRoot</code>。旧文件里的 Fika 字面量不能证明 5.0 依赖 Fika。</li>
 <li>实际路径是 <a href="../SDK/Client/IL2CPP/PlayerSizing.cs">PlayerSizing.cs</a> 读 <a href="../SDK/Client/Compatibility/OptionalPlugins.cs">OptionalPlugins.cs</a> 的体型同步条件。<a href="../SDK/Client/Compatibility/ExternalViewAdapters.cs">ExternalViewAdapters.cs</a> 只认指定 Freecam ID 与 1.4.9 版本。兼容代码编进核心，在插件缺席时关闭。原生 <code>EPointOfView.FreeCamera</code> 与外部插件分开判断。当前没有联机验收结论。</li>
 <li><a href="../SDK/SharedServer/Registration.cs">Registration.cs</a> 的 <code>Load</code> 收到的是 <code>Assembly.GetExecutingAssembly()</code> 返回的服务端自身程序集。角色数据不决定代码路径。随角色分发的扩展在本地 <code>BepInEx/plugins/CharacterBridgeRoles/&lt;ID&gt;</code>，安装条件和数据目录见<a href="../RolePacks/README.md">扩展说明</a>。</li>
 <li>逐项核对迁移名单与扩展名，未发现核心按所查角色名直接分派。<code>Seed</code> 与普通变量同名，已按上下文区分。数字签名、属性名和回调仍可能带来隐式耦合，见下文。</li>
 </ul>
-<h2 id="coupling--3">二　优先处理的耦合</h2>
-<h3 id="coupling--4">高　无标签的旧资源把版本识别带进相机合成</h3>
+<h2 id="coupling--5">二　优先处理的耦合</h2>
+<h3 id="coupling--6">高　无标签的旧资源把版本识别带进相机合成</h3>
 <p><strong>证据</strong>　<a href="../SDK/Unity/Assets/Runtime/Portrait.cs">Portrait.cs</a> 的 <code>SetCompositeContract</code>（1240–1254）先读 <code>CBComposite</code>。标签空时有 6 个资源版本参与选择。<code>0x8c142706</code> 配合索引为 1 的 <code>CompositePortrait</code> 进入私有直接路径，另有 4 个 CRC 选择 <code>PremulRGB</code>，1 个选择 <code>PremulRGBA</code>。其余回退 <code>Private</code>。预览、总览、表情与模型展示均有调用点。</p>
 <p><strong>影响</strong>　未标记的旧包重打后 CRC 可能变化。即使视觉素材不变也可能改走另一种合成。没有证据据此认定某张历史截图的暗脸一定由此造成。</p>
 <p><strong>责任与回归</strong>　由导出器声明稳定合成类型，保留只读的旧版本映射，逐步集中在兼容解析层。相机只消费已解析能力。用显式标签、旧六值、未知值、未知标签和错误 Pass 下标，分别验证不透明、半透明、近景、同屏多角色与相机回退。保留旧包对照，不能先删旧表。</p>
-<h3 id="coupling--5">高　公共着色实现仍知道特定画风和代际</h3>
+<h3 id="coupling--7">高　公共着色实现仍知道特定画风和代际</h3>
 <p><strong>证据</strong>　<a href="../SDK/Unity/Assets/Editor/CBStyleCompiler.cs">CBStyleCompiler.cs</a> 第 293–294 行为 StarRail 的 Portrait 注入 <code>CB_GAME_StarRail</code>，<a href="../SDK/Unity/Assets/ArtInk.cginc">ArtInk.cginc</a> 在 140、168、199、219、224 行按宏分支。<a href="../SDK/Unity/Assets/ActorShadows.cginc">ActorShadows.cginc</a> 有 <code>CB_EF30</code>、<code>CB_EF31</code> 路线。<code>Portrait</code> 还用 Zenless 3.0、场景响应版本 2、缺少新脸影与可见性标签来确定旧脸影路径。<a href="../SDK/Unity/Assets/Runtime/GeneralBrush.cs">GeneralBrush.cs</a> 识别 <code>WutheringWaves</code> 或 <code>_CBWaveShape</code> 来避开通用笔刷。</p>
 <p><strong>影响</strong>　编辑器的字符串替换、基础着色文件和旧包能力需要同步。64 次依赖变异已证明被测的画风文件闭包相互隔离，无法证明所有公共着色文件都没有画风分支。<code>Assets</code> 内的兼容实现、<code>ShaderSources/Games</code> 和冻结的 Host1 要分别看。</p>
 <p><strong>责任与回归</strong>　新区别先落在画风目录和声明的能力上，公共部分仅接收可命名的通用参数。先固定旧包金样，再按单个作用点提取。不要改冻结合约或直接清掉兼容分支。对照目标角色、一个无关画风、默认 Toon、Portrait 以及关闭场景响应的版本。详见<a href="#shaders">画风手册</a>。</p>
-<h3 id="coupling--6">高　装备手动选项和打包画风由不同列表维护</h3>
+<h3 id="coupling--8">高　装备手动选项和打包画风由不同列表维护</h3>
 <p><strong>证据</strong>　<a href="../SDK/Unity/Assets/Editor/CBGameShader.cs">CBGameShader.cs</a> 与 <a href="../SDK/Unity/Assets/Editor/CBIsolationTests.cs">CBIsolationTests.cs</a> 识别 8 个预设，包含 <code>Gouache</code>。<a href="../SDK/Client/GearRendering.cs">GearRendering.cs</a> 的 <code>styleKeys</code>、<code>styleLabels</code> 含跟随、中性及 7 种游戏风格。<a href="../SDK/Client/GearPass.cs">GearPass.cs</a> 的 <code>Resolve</code>、<code>From</code>、<code>Recipe</code> 另存 7 项参数。</p>
 <p><strong>触发条件</strong>　手动选择优先。跟随时优先用角色包里通过验证的装备配方，然后读材质的 <code>CBGameShader</code>，最后用默认参数。因此淡彩没有专属手动项，缺少装备配方的淡彩包会回退。带配方的淡彩包可以走自带参数。是否要为淡彩提供手动项是产品选择。</p>
 <p><strong>责任与回归</strong>　由一份带稳定键、显示名和默认值的装备目录生成可选项或声明仅支持包内配方。保留旧配置迁移。验证手选覆盖、跟随有配方、跟随无配方、未知标签，以及已有七项的值和顺序。</p>
-<h3 id="coupling--7">中　角色插件与核心共享实现，个别插件还有全局生命周期</h3>
+<h3 id="coupling--9">中　角色插件与核心共享实现，个别插件还有全局生命周期</h3>
 <ul>
 <li><strong>编译绑定</strong>　<a href="../RolePacks/Daniya/Role.csproj">Daniya/Role.csproj</a> 显式链接 <a href="../SDK/Unity/Assets/Runtime/MotionMath.cs">MotionMath.cs</a>，核心也编入。它是本次唯一重复编入的生产源码，包含内部值计算，两份 DLL 各有一份实现。只升级核心可能造成计算差异。改该文件时成对重建并用同一输入对照输出，无需为消除重复把具体角色逻辑并入核心。</li>
 <li><strong>注册绑定</strong>　<code>RoleModule.Register</code> 按不区分大小写的 ID 注册，<code>Unregister</code> 只移除相同提供者。一个 ID 的提供者可服务多个实例。角色骨骼、相机和临时状态应归实例，验证双实例交替创建、旧实例释放和同名重复注册。</li>
 <li><strong>补丁作用域</strong>　<a href="../RolePacks/Lumine/Module.cs">Lumine/Module.cs</a> 监听 <code>SlotView.DestroyCurrentModel</code>、<code>CreateAndParent</code> 及 <code>Camera.onPreCull</code>。有 <code>Detach</code>、取消监听与卸载补丁的代码。订阅范围覆盖全局，需要额外验证其他角色先后换装、相机取消、异常退场和插件重载。审计没有认定已发生串扰。</li>
 <li><strong>动作签名</strong>　<a href="../SDK/Unity/Assets/Runtime/EmoteCatalog.cs">EmoteCatalog.cs</a> 为签名 <code>0x8500deac</code>、97 帧且后缀 <code>_Smirk</code> 的片段设置名称和双手标记。这一例外属于舞蹈插件。保留原始动作键，后续可从动作元数据读取，验证缺包与旧轮盘。</li>
 </ul>
-<h3 id="coupling--8">中　公共回读工具依赖私有 Shader 的源码形状</h3>
+<h3 id="coupling--10">中　公共回读工具依赖私有 Shader 的源码形状</h3>
 <p><a href="../SDK/Tools/New-Unity6RoleCheck.ps1">New-Unity6RoleCheck.ps1</a> 第 112–203 行处理按 ID 批准的包含关系与转换，还识别 <code>PrivatePremulRGBA</code>、<code>CBLightRig</code> 等文本锚点。角色侧可见 <a href="../RolePacks/Daniya/Build-Brow.ps1">Daniya/Build-Brow.ps1</a>。现有摘要与匹配数量是保护措施。上游格式变化仍可能让工具停止，光靠项目引用图检测不到。</p>
 <p>新增变换由角色侧说明源摘要、目标能力、预期命中次数和输出摘要。通用工具只复核并操作副本。锚点缺失、重复或摘要不同就拒绝变换，保留原输入。使用无变换角色验证隔离。</p>
-<h2 id="coupling--9">三　复现过的注册问题与修复</h2>
+<h2 id="coupling--11">三　复现过的注册问题与修复</h2>
 <p><a href="../RolePacks/Migration5/Publish.py">Publish.py</a> 写小写十六进制摘要，PowerShell 的 <code>Get-FileHash</code> 输出大写。<a href="../SDK/Tools/TestRegistration5.ps1">TestRegistration5.ps1</a> 原来用区分大小写的整行比较，导致正确 ZIP 在进入注册前被拒绝。逐一对照两批实物后改用 <a href="../SDK/Tools/RoleArchiveChecks.ps1">RoleArchiveChecks.ps1</a>。</p>
 <ul>
 <li>仅摘要的十六进制字符忽略大小写。仍检查 64 位长度、两个空格、精确文件名、计算值与唯一性。缺项、错名、错误摘要、重复或歧义行均失败。测试覆盖 4 个接受例与 14 个拒绝例。</li>
 <li>两批各 20 个角色包均在隔离目录通过。每批 101 个资源包、60 个预览图、40 个自定义报价，113 套原生服装保持不变。重复注册被拒绝。两批是同一角色集合的不同构建。单纯解决摘要大小写问题无需重打 ZIP。</li>
 <li>修复作用于测试工具，未改变游戏的注册逻辑、角色内容或客户端渲染。独立试件 <code>Probe01</code> 也通过 PMX 扫描、Blender 转换、构建、独立回读、注册与客户端资源发现。私有角色包未放进源码库。</li>
 </ul>
-<h3 id="coupling--10">数据注册通过，旧插件仍可能与本次构建不同</h3>
+<h3 id="coupling--12">数据注册通过，旧插件仍可能与本次构建不同</h3>
 <p><a href="../SDK/Tools/TestRegistration5.ps1">隔离注册脚本</a> 调用 <code>TestRoleZip.ps1 -DataOnly</code>。它校验归档和角色数据，跳过本地 DLL 的逐字节比对。去掉 <code>-DataOnly</code> 后，历史 PreviewFix 批次里的达妮娅扩展因长度不同被严格拒绝。这个拒绝应保留。</p>
 <ol>
 <li><strong>对比实物</strong>　该批 8 个插件均带有 <code>69327fc</code> 的构建标记。它们的 SHA-256 都与这次从源码归档构建的 DLL 不同，归档构建没有相同的 Git 修订后缀。对比方法签名、局部变量、IL 指令、异常处理与嵌入资源，7 个未发现这些方面的差异。此检查不能证明二进制完全等价。</li>
@@ -625,11 +635,11 @@ CharacterBridge.Server ──→ SPTarkov.DI / SPTarkov.Server.Core
 <li><strong>独立重组</strong>　将已注册的角色数据作为输入，从当前 Release 构建重组 8 个扩展包。在独立测试副本中分别验证无卡片和匹配卡片两种组合。完整 ZIP 检查均通过，带卡片的 8 角隔离注册核对了 41 个资源包、24 张预览图、16 个报价和 113 套原生服装。没有替换任何已发布或已安装文件。</li>
 <li><strong>修正测试自身的耦合</strong>　<a href="../SDK/Tests/Test-RoleExtensions.ps1">Test-RoleExtensions.ps1</a> 为节省空间把模型缩成单字节，却保留了原模型的 CRC 卡片，造成有效扩展的测试失败。修正后先严格检查完整输入，再让最小测试包剥离可选卡片。支持读取 ZIP CRC 的环境额外验证模型过期应被拒绝。每个负例还要命中指定错误，避免被其他错误误判为通过。<code>8 × (7 + 8) = 120</code> 个案例通过。</li>
 </ol>
-<h3 id="coupling--11">跨目录构建发现的隐式依赖</h3>
+<h3 id="coupling--13">跨目录构建发现的隐式依赖</h3>
 <p>两份不带 <code>.git</code> 的源码快照中，角色和核心的编译输入一致。第一次从目录 A 构建角色并让目录 B 的 <a href="../SDK/Tools/TestRoleZip.ps1">TestRoleZip.ps1</a> 验包，达妮娅扩展在 SHA-256 比对处失败。另 7 个角色的 DLL 和 PDB 一致。</p>
 <p>读取便携式 PDB 的文档表，发现唯一编入两个程序集的 <code>MotionMath.cs</code> 在角色工程目录之外。原先 <code>PathMap</code> 只映射角色目录，导致 PDB 含本机绝对路径，DLL 的调试信息也随之变化。修复 <a href="../RolePacks/Role.props">Role.props</a> 后，链接的 SDK 源与核心使用相同的 <code>/_/Bridge</code> 虚拟根。两地重新编译的 8 组 DLL 和 PDB 逐字节一致。</p>
 <p><a href="tools/Test-ModuleBoundaries.ps1">边界检查器</a> 现在还读取便携式 PDB，已对原故障做拒绝测试。当前配置共检查 274 条文档记录，包括编译器生成的文件。服务端设置了 <code>DebugType=none</code>。这一结论限于本次一致的编译输入和工具链。不同 Git 修订标记、Unity 打包时间与不同工具链仍需单独比较。</p>
-<h2 id="coupling--12">四　如何复核与判读</h2>
+<h2 id="coupling--14">四　如何复核与判读</h2>
 <p>在完整干净检出中设置 <code>CB_GAME</code>、<code>CB_UNITY</code>，运行 PowerShell 7。先取本次完整构建的依赖报告，再跑其他可能覆盖同名输出的项目。清单检查无需加载任何游戏程序集。</p>
 <pre><code class="language-powershell">./Build.ps1 -WithDance -WithRoles
 ./docs/tools/Test-ModuleBoundaries.ps1
@@ -2797,7 +2807,8 @@ $fixture = $null
 <p>例如公共着色新增 <code>#if CB_GAME_Endfield</code> 会提示 <code>GAME</code>。画风 A 用 <code>../B/Theme.cginc</code> 引入相邻的 B 会提示 <code>INCLUDE</code> 和 <code>GAME</code>。前者提醒核对父目录或动态路径，后者提醒复查画风范围。工具只按文本和目录推断，不打开 include 指向的文件。它识别不了所有宏拼接、分行表达式、数字常量或别名。用<a href="#shaders">画风隔离实验</a>核对编译依赖。对角色编辑工具中的 ID 也要区分测试值、登记表和实质分支。</p>
 <ul>
 <li>先看 <code>git diff --name-status</code>、<code>git diff --cached --name-status</code> 和新文件。逐文件判断是否落在主责范围。检查改动中新加的 ID、骨号、UV、材质槽号、预览名、程序集硬依赖和全局变量。稳定协议键与测试数据按上下文判断，不能以关键词代替审查。</li>
-<li>如果发现核心为了某 ID 分支，先验证用角色映射、导出钩子、本地 RoleModule 或画风配置能否表达。共享层只接收有实现、缺省和负对照的通用语义。</li>
+<li>如果发现核心为了某 ID 分支，先验证角色映射、导出钩子、画风配置或<a href="../RolePacks/README.md">角色扩展</a>。只绑定柔体预设时选 <code>ApiOnly</code> 与 <code>RoleExtensions.RegisterSprings</code>，校验 ID、前缀、独立节、跨实例与释放。骨架、网格等仍可走旧 RoleModule。共享层只接收有实现、缺省和负对照的通用语义。</li>
+<li>扩展接口变更要运行 <code>Test-RoleContract.ps1</code>，复查新增及缺失签名与常量。<code>-PrintSurface</code> 只供审查，不可自动覆盖基线。用改动前编译的角色 DLL 和新编译的 DLL 分别运行 <code>TestExtensionAbi.ps1</code>，再测同名重复、错配 API、注册和卸载。见<a href="#coupling">审计更新</a>。</li>
 <li>查每次注册是否有成对注销，每次覆盖是否保存原值，每个异步完成是否仍归原请求，每个角色状态是否有实例边界。可选插件禁用和卸下时核对资源、输入、UI、镜头和档案。</li>
 <li>与 AI 或开发者交接时给出一段可复用记录。<strong>改动意图</strong>、<strong>归属及依据</strong>、<strong>触及文件</strong>、<strong>明确不改</strong>、<strong>回退方案</strong>、<strong>正例及负例</strong>、<strong>未测风险</strong>。报告对应的文件和测试证据。涉及新制作先走选配，涉及对外发包另做交付审查。</li>
 </ul>

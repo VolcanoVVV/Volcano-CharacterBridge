@@ -84,9 +84,12 @@ function Assert-SameSet([string]$Label, [string[]]$Expected, [string[]]$Actual) 
     if ($delta.Count) { throw "$Label expected [$($Expected -join ', ')] got [$($Actual -join ', ')]" }
 }
 
-function Test-AssemblyEdge([string]$Name, [string]$Dependency) {
+function Test-AssemblyEdge([string]$Name, [string]$Dependency, [bool]$ApiOnly) {
     if ($Dependency -match '^(?:netstandard|mscorlib|System(?:\..+)?|Microsoft\.CSharp)$') { return }
     if ($Name -eq 'CharacterBridge.API') { throw "$Name cannot reference $Dependency" }
+    if ($ApiOnly -and $Dependency -cnotin @('CharacterBridge.API','BepInEx.Core','BepInEx.Unity.IL2CPP')) {
+        throw "$Name is API-only and cannot reference $Dependency"
+    }
     if ($Name -eq 'CharacterBridge.Server') {
         if ($Dependency -notmatch '^(?:SPTarkov\.(?:Common|DI|Server\.Core)|SemanticVersioning)$') {
             throw "$Name cannot reference $Dependency"
@@ -102,7 +105,7 @@ $result = foreach ($name in $projects.Keys) {
     $path = $projects[$name]
     $directory = $path.Substring(0, $path.LastIndexOf('/') + 1)
     $ms = & dotnet msbuild "$root/$path" -nologo -p:Configuration=Release "-p:GameDir=$game" `
-        '-getProperty:TargetPath,AssemblyName,DanceRuntime,DebugType' '-getItem:Compile,ProjectReference,Reference' | Out-String
+        '-getProperty:TargetPath,AssemblyName,DanceRuntime,DebugType,ApiOnly' '-getItem:Compile,ProjectReference,Reference' | Out-String
     if ($LASTEXITCODE) { throw "msbuild evaluation failed for $path $ms" }
     $p = $ms | ConvertFrom-Json
     $projectRefs = @($p.Items.ProjectReference | ForEach-Object { Get-RelativeFile $_.FullPath })
@@ -110,14 +113,17 @@ $result = foreach ($name in $projects.Keys) {
         'CharacterBridge.API' { break }
         'CharacterBridge.Server' { break }
         'CharacterBridge' { 'CharacterBridge.API' }
-        default { 'CharacterBridge' }
+        default {
+            if ($name -like 'LocalRole.*' -and $p.Properties.ApiOnly -eq 'true') { 'CharacterBridge.API' }
+            else { 'CharacterBridge' }
+        }
     })
     $expectedProjects = @($expected | ForEach-Object { $projects[$_] })
     Assert-SameSet "$name ProjectReference" $expectedProjects $projectRefs
     foreach ($reference in $p.Items.Reference) {
         $refName = ($reference.Identity -split ',')[0] -replace '^.*[\\/]','' -replace '\.dll$',''
         if ($refName -match '^(?:CharacterBridge|LocalRole)(?:\.|$)') { throw "$name should use ProjectReference for $refName" }
-        Test-AssemblyEdge $name $refName
+        Test-AssemblyEdge $name $refName ($p.Properties.ApiOnly -eq 'true')
     }
     if ($name -eq 'CharacterBridge' -or $name -eq 'CharacterBridge.Dance') {
         $files = @($p.Properties.DanceRuntime.Split(';',[StringSplitOptions]::RemoveEmptyEntries) | ForEach-Object {
@@ -154,7 +160,7 @@ $result = foreach ($name in $projects.Keys) {
                elseif ($p.Properties.DebugType -eq 'none') { 0 }
                else { throw "Review symbol path checks for $name ($($p.Properties.DebugType))" }
     if ($p.Properties.AssemblyName -cne $name -or $info.Name -cne $name) { throw "Assembly name mismatch in $path" }
-    foreach ($ref in $info.References) { Test-AssemblyEdge $name $ref }
+    foreach ($ref in $info.References) { Test-AssemblyEdge $name $ref ($p.Properties.ApiOnly -eq 'true') }
     $internal = @($info.References | Where-Object { $_ -match '^(?:CharacterBridge|LocalRole)(?:\.|$)' })
     Assert-SameSet "$name AssemblyRef" $expected $internal
     [pscustomobject]@{

@@ -42,7 +42,10 @@ public sealed partial class Plugin {
   }
   readonly RoleSettings.SoftSlider[] soft;
   readonly ConfigEntry<float>[] softEntries;
-  readonly ConfigEntry<float> response,frequency,damping,threshold,acceleration,travel;
+  struct SpringEntries {
+   public ConfigEntry<float> response,frequency,damping,threshold,acceleration,travel;
+  }
+  readonly SpringEntries[] springs;
   readonly RoleControl[] inputs;
   readonly ConfigEntry<float>[] entries;
   readonly PmxPerformance performance;
@@ -97,14 +100,15 @@ public sealed partial class Plugin {
     float max=tuning!=null?RoleSettings.SpringControls.MaxGain:s.max;
     softEntries[i]=Slider("Role."+id,s.id,s.name,"物理",$"0 关闭，1 为基础倍率，最大 {max} 倍。高倍率供调试，可能造成衣物穿插。",s.value,0,max,false,-10-i);
     if(tuning==null)continue;
+    if(springs==null)springs=new SpringEntries[soft.Length];
     ConfigEntry<float> Tune(string key,string name,string help,float initial,float min,float limit,int order)
      =>Slider(tuning.section+"."+id,key,name,tuning.label,help,initial,min,limit,false,order);
-    response=Tune("response","惯性响应","身体加速度传到弹簧的倍率。1 为原始响应，0 关闭。轻微动作不明显时可提高。",tuning.response,0,12,-30);
-    frequency=Tune("frequency","回弹频率","单位 Hz。越低越柔软，越高回弹越快。",tuning.frequency,.5f,12,-31);
-    damping=Tune("damping","阻尼比","越低余震越长，1 为临界阻尼。",tuning.damping,.03f,1.6f,-32);
-    threshold=Tune("threshold","触发阈值","忽略低于该值的垂直加速度，单位 m/s²。0 最灵敏，静止抖动时可提高。",tuning.threshold,0,10,-33);
-    acceleration=Tune("acceleration","加速度上限","单位 m/s²。限制急停和落地的冲击。0 关闭，过高会放大瞬移和帧抖动。",tuning.acceleration,0,200,-34);
-    travel=Tune("travelMM","最大单向位移","按模型形变标称值计算，单位毫米。正反方向分别限幅，0 关闭。",tuning.travelMM,0,192,-35);
+    springs[i].response=Tune("response","惯性响应","身体加速度传到弹簧的倍率。1 为原始响应，0 关闭。轻微动作不明显时可提高。",tuning.response,0,12,-30);
+    springs[i].frequency=Tune("frequency","回弹频率","单位 Hz。越低越柔软，越高回弹越快。",tuning.frequency,.5f,12,-31);
+    springs[i].damping=Tune("damping","阻尼比","越低余震越长，1 为临界阻尼。",tuning.damping,.03f,1.6f,-32);
+    springs[i].threshold=Tune("threshold","触发阈值","忽略低于该值的垂直加速度，单位 m/s²。0 最灵敏，静止抖动时可提高。",tuning.threshold,0,10,-33);
+    springs[i].acceleration=Tune("acceleration","加速度上限","单位 m/s²。限制急停和落地的冲击。0 关闭，过高会放大瞬移和帧抖动。",tuning.acceleration,0,200,-34);
+    springs[i].travel=Tune("travelMM","最大单向位移","按模型形变标称值计算，单位毫米。正反方向分别限幅，0 关闭。",tuning.travelMM,0,192,-35);
    }
    if(role.idle!=null){
     string key="Idle."+id;
@@ -165,13 +169,13 @@ public sealed partial class Plugin {
     }
     soft[i].gain=Read(softEntries[i]);
     var spring=soft[i].spring;
-    if(spring==null)continue;
-    spring.response=Read(response);
-    spring.frequency=Read(frequency);
-    spring.damping=Read(damping);
-    spring.threshold=Read(threshold);
-    spring.acceleration=Read(acceleration);
-    spring.travelMM=Read(travel);
+    if(spring==null||springs==null||springs[i].response==null)continue;
+    spring.response=Read(springs[i].response);
+    spring.frequency=Read(springs[i].frequency);
+    spring.damping=Read(springs[i].damping);
+    spring.threshold=Read(springs[i].threshold);
+    spring.acceleration=Read(springs[i].acceleration);
+    spring.travelMM=Read(springs[i].travel);
    }
    if(outline!=null&&fx!=null)fx.InkPixels=outline.Value;
    for(int i=0;i<inputs.Length;i++){

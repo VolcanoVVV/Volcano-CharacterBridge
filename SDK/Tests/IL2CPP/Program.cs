@@ -114,6 +114,7 @@ static class Tests
         OverviewTests.Run();
         PortraitPassTests.Run();
         PortraitContractTests.Run();
+        RoleExtensionTests.Run();
         IntegrationTests.Run();
         HandSettings();
         KnuckleCost();

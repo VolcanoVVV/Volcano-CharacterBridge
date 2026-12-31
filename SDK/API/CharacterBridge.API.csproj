@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>CharacterBridge.API</AssemblyName>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)'))=/_/Bridge/API</PathMap>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <Deterministic>true</Deterministic>

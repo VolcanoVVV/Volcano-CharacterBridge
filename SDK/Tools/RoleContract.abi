@@ -1,0 +1,439 @@
+assembly CharacterBridge, Version=0.9.0.0, Culture=neutral, PublicKeyToken=null
+assembly CharacterBridge.API, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
+field CharacterBridge.API.EnvironmentFrame CharacterBridge.API.EnvironmentResponse::Frame [Public, InitOnly]=
+field CharacterBridge.API.PlaybackStage CharacterBridge.API.Playback::Stage [Public, InitOnly]=
+field CharacterBridge.API.PlaybackStage CharacterBridge.API.PlaybackStage::Playing [Public, Static, Literal, HasDefault]=1
+field CharacterBridge.API.PlaybackStage CharacterBridge.API.PlaybackStage::Started [Public, Static, Literal, HasDefault]=0
+field CharacterBridge.API.PlaybackStage CharacterBridge.API.PlaybackStage::Stopped [Public, Static, Literal, HasDefault]=2
+field CharacterBridge.ArtistStyle CharacterBridge.Profile::art [Public]=
+field CharacterBridge.ClipRule CharacterBridge.Outfit::ambient [Public]=
+field CharacterBridge.ClipRule CharacterBridge.Outfit::blink [Public]=
+field CharacterBridge.EquipmentProfile CharacterBridge.Profile::equipment [Public, NotSerialized]=
+field CharacterBridge.EyeLayout CharacterBridge.Profile::optics [Public, NotSerialized]=
+field CharacterBridge.HandProfile CharacterBridge.Profile::hands [Public, NotSerialized]=
+field CharacterBridge.Joint[] CharacterBridge.Profile::joints [Public]=
+field CharacterBridge.Limb[] CharacterBridge.Profile::chains [Public]=
+field CharacterBridge.MotionContacts/Quality CharacterBridge.MotionContacts/Quality::High [Public, Static, Literal, HasDefault]=3
+field CharacterBridge.MotionContacts/Quality CharacterBridge.MotionContacts/Quality::Legacy [Public, Static, Literal, HasDefault]=0
+field CharacterBridge.MotionContacts/Quality CharacterBridge.MotionContacts/Quality::Low [Public, Static, Literal, HasDefault]=1
+field CharacterBridge.MotionContacts/Quality CharacterBridge.MotionContacts/Quality::Medium [Public, Static, Literal, HasDefault]=2
+field CharacterBridge.MotionContacts/Quality CharacterBridge.MotionContacts/Quality::Ultra [Public, Static, Literal, HasDefault]=4
+field CharacterBridge.MotionNode[] CharacterBridge.Profile::secondary [Public]=
+field CharacterBridge.Outfit CharacterBridge.Profile::outfit [Public]=
+field CharacterBridge.PackageContract CharacterBridge.Profile::package [Public, NotSerialized]=
+field CharacterBridge.Palm[] CharacterBridge.Profile::palms [Public]=
+field CharacterBridge.PmxPerformance CharacterBridge.RoleSettings::performance [Public, NotSerialized]=
+field CharacterBridge.PmxPerformance/Ball[] CharacterBridge.PmxPerformance::colliders [Public]=
+field CharacterBridge.PmxPerformance/Effect[] CharacterBridge.PmxPerformance::effects [Public]=
+field CharacterBridge.PmxPerformance/Emitter[] CharacterBridge.PmxPerformance::emitters [Public]=
+field CharacterBridge.PmxPerformance/Emotion[] CharacterBridge.PmxPerformance::emotions [Public]=
+field CharacterBridge.PmxPerformance/Layer[] CharacterBridge.PmxPerformance::surfaces [Public]=
+field CharacterBridge.PmxPerformance/Morph[] CharacterBridge.PmxPerformance::morphs [Public]=
+field CharacterBridge.PmxPerformance/Panel[] CharacterBridge.PmxPerformance::panels [Public]=
+field CharacterBridge.PmxPerformance/Slider[] CharacterBridge.PmxPerformance::sliders [Public]=
+field CharacterBridge.PmxPerformance/Spring[] CharacterBridge.PmxPerformance::springs [Public]=
+field CharacterBridge.PmxPerformance/Track[] CharacterBridge.PmxPerformance::tracks [Public]=
+field CharacterBridge.PmxPerformance/Volume[] CharacterBridge.PmxPerformance::volumes [Public]=
+field CharacterBridge.Profile CharacterBridge.Rig::P [Public, InitOnly]=
+field CharacterBridge.RoleControl[] CharacterBridge.RoleSettings::controls [Public]=
+field CharacterBridge.RoleSettings CharacterBridge.ArtistStyle::role [Public, NotSerialized]=
+field CharacterBridge.RoleSettings/Contacts CharacterBridge.RoleSettings::contacts [Public]=
+field CharacterBridge.RoleSettings/Gaze CharacterBridge.RoleSettings::gaze [Public]=
+field CharacterBridge.RoleSettings/Hem CharacterBridge.RoleSettings::hem [Public]=
+field CharacterBridge.RoleSettings/Idle CharacterBridge.RoleSettings::idle [Public]=
+field CharacterBridge.RoleSettings/Outline CharacterBridge.RoleSettings::outline [Public]=
+field CharacterBridge.RoleSettings/SoftSlider[] CharacterBridge.RoleSettings::soft [Public]=
+field CharacterBridge.RoleSettings/SpringControls CharacterBridge.RoleSettings/SoftSlider::spring [Public, NotSerialized]=
+field CharacterBridge.SoftRegion[] CharacterBridge.Outfit::zones [Public]=
+field CharacterBridge.SpringPreset[] CharacterBridge.Outfit::springs [Public]=
+field CharacterBridge.UpperContactProfile CharacterBridge.Profile::upperContact [Public]=
+field System.Boolean CharacterBridge.API.Actor::Preview [Public, InitOnly]=
+field System.Boolean CharacterBridge.API.Dynamics::Reset [Public, InitOnly]=
+field System.Boolean CharacterBridge.API.EnvironmentFrame::DaylightAvailable [Public, InitOnly]=
+field System.Boolean CharacterBridge.API.EnvironmentFrame::SeasonAvailable [Public, InitOnly]=
+field System.Boolean CharacterBridge.API.EnvironmentFrame::ShaderEnabled [Public, InitOnly]=
+field System.Boolean CharacterBridge.API.EnvironmentFrame::WeatherAvailable [Public, InitOnly]=
+field System.Boolean CharacterBridge.API.EnvironmentFrame::WinterPrecipitation [Public, InitOnly]=
+field System.Boolean CharacterBridge.API.LimbGoal::Arm [Public, InitOnly]=
+field System.Boolean CharacterBridge.ArtistStyle::ambient [Public]=
+field System.Boolean CharacterBridge.ArtistStyle::blink [Public]=
+field System.Boolean CharacterBridge.JointSettings::custom [Public]=
+field System.Boolean CharacterBridge.JointSettings::limitChain [Public]=
+field System.Boolean CharacterBridge.Profile::bakedContour [Public]=
+field System.Boolean CharacterBridge.RoleControl::percent [Public]=
+field System.Boolean CharacterBridge.RoleSettings/Gaze::continuous [Public]=
+field System.Int32 CharacterBridge.API.Actor::Instance [Public, InitOnly]=
+field System.Int32 CharacterBridge.API.Dynamics::Joints [Public, InitOnly]=
+field System.Int32 CharacterBridge.API.EnvironmentFrame::Camera [Public, InitOnly]=
+field System.Int32 CharacterBridge.API.Foundation::EnvironmentVersion [Public, Static, Literal, HasDefault]=1
+field System.Int32 CharacterBridge.API.Foundation::Version [Public, Static, Literal, HasDefault]=1
+field System.Int32 CharacterBridge.API.Playback::Action [Public, InitOnly]=
+field System.Int32 CharacterBridge.API.PlaybackStage::value__ [Public, SpecialName, RTSpecialName]=
+field System.Int32 CharacterBridge.API.RoleExtensions::Version [Public, Static, Literal, HasDefault]=1
+field System.Int32 CharacterBridge.API.Workshop::Contract [Public, Static, Literal, HasDefault]=1
+field System.Int32 CharacterBridge.MotionContacts/Quality::value__ [Public, SpecialName, RTSpecialName]=
+field System.Int32 CharacterBridge.Outfit::actionId [Public]=
+field System.Int32 CharacterBridge.PmxPerformance/Panel::rows [Public]=
+field System.Int32 CharacterBridge.PmxPerformance::blink [Public]=
+field System.Int32 CharacterBridge.PmxPerformance::version [Public]=
+field System.Int32 CharacterBridge.PmxPerformance::vertices [Public]=
+field System.Int32 CharacterBridge.Profile::renderApi [Public]=
+field System.Int32 CharacterBridge.RoleControl::MaxControls [Public, Static, Literal, HasDefault]=64
+field System.Int32 CharacterBridge.RoleControl::slot [Public]=
+field System.Int32 CharacterBridge.RoleSettings::version [Public]=
+field System.Int32[] CharacterBridge.RoleControl::also [Public]=
+field System.Single CharacterBridge.API.BonePose::X [Public]=
+field System.Single CharacterBridge.API.BonePose::Y [Public]=
+field System.Single CharacterBridge.API.BonePose::Z [Public]=
+field System.Single CharacterBridge.API.Dynamics::Accessories [Public]=
+field System.Single CharacterBridge.API.Dynamics::Cloth [Public]=
+field System.Single CharacterBridge.API.Dynamics::DampingScale [Public]=
+field System.Single CharacterBridge.API.Dynamics::FrequencyScale [Public]=
+field System.Single CharacterBridge.API.Dynamics::Hair [Public]=
+field System.Single CharacterBridge.API.Dynamics::Seconds [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::Daylight [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::DistanceMeters [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::Enclosure [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::Fog [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::GroundSnow [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::Rain [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::Roof [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::Snow [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::TemperatureC [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::WindX [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentFrame::WindZ [Public, InitOnly]=
+field System.Single CharacterBridge.API.EnvironmentResponse::FarMix [Public]=
+field System.Single CharacterBridge.API.EnvironmentResponse::FogMix [Public]=
+field System.Single CharacterBridge.API.EnvironmentResponse::SnowCover [Public]=
+field System.Single CharacterBridge.API.Expression::Weight [Public]=
+field System.Single CharacterBridge.API.LimbGoal::Weight [Public]=
+field System.Single CharacterBridge.API.LimbGoal::X [Public]=
+field System.Single CharacterBridge.API.LimbGoal::Y [Public]=
+field System.Single CharacterBridge.API.LimbGoal::Z [Public]=
+field System.Single CharacterBridge.API.Playback::Seconds [Public, InitOnly]=
+field System.Single CharacterBridge.API.SpringTip::Length [Public, InitOnly]=
+field System.Single CharacterBridge.API.SpringTip::Seconds [Public, InitOnly]=
+field System.Single CharacterBridge.API.SpringTip::TargetX [Public, InitOnly]=
+field System.Single CharacterBridge.API.SpringTip::TargetY [Public, InitOnly]=
+field System.Single CharacterBridge.API.SpringTip::TargetZ [Public, InitOnly]=
+field System.Single CharacterBridge.API.SpringTip::Vx [Public]=
+field System.Single CharacterBridge.API.SpringTip::Vy [Public]=
+field System.Single CharacterBridge.API.SpringTip::Vz [Public]=
+field System.Single CharacterBridge.API.SpringTip::X [Public]=
+field System.Single CharacterBridge.API.SpringTip::Y [Public]=
+field System.Single CharacterBridge.API.SpringTip::Z [Public]=
+field System.Single CharacterBridge.API.Vowels::A [Public]=
+field System.Single CharacterBridge.API.Vowels::E [Public]=
+field System.Single CharacterBridge.API.Vowels::I [Public]=
+field System.Single CharacterBridge.API.Vowels::O [Public]=
+field System.Single CharacterBridge.API.Vowels::U [Public]=
+field System.Single CharacterBridge.ArtistStyle::cloth [Public]=
+field System.Single CharacterBridge.ArtistStyle::drySeconds [Public]=
+field System.Single CharacterBridge.ArtistStyle::gain [Public]=
+field System.Single CharacterBridge.ArtistStyle::hair [Public]=
+field System.Single CharacterBridge.ArtistStyle::ornaments [Public]=
+field System.Single CharacterBridge.ArtistStyle::rainPower [Public]=
+field System.Single CharacterBridge.ArtistStyle::rainThreshold [Public]=
+field System.Single CharacterBridge.ArtistStyle::soakSeconds [Public]=
+field System.Single CharacterBridge.ArtistStyle::tissue [Public]=
+field System.Single CharacterBridge.JointSettings::cone [Public]=
+field System.Single CharacterBridge.JointSettings::damping [Public]=
+field System.Single CharacterBridge.JointSettings::degrees [Public]=
+field System.Single CharacterBridge.JointSettings::frequency [Public]=
+field System.Single CharacterBridge.JointSettings::gravity [Public]=
+field System.Single CharacterBridge.JointSettings::inertia [Public]=
+field System.Single CharacterBridge.JointSettings::windDegrees [Public]=
+field System.Single CharacterBridge.JointSettings::windDelay [Public]=
+field System.Single CharacterBridge.MotionNode::follow [Public]=
+field System.Single CharacterBridge.Outfit::damping [Public]=
+field System.Single CharacterBridge.Outfit::legRadius [Public]=
+field System.Single CharacterBridge.Outfit::slack [Public]=
+field System.Single CharacterBridge.Outfit::stiffness [Public]=
+field System.Single CharacterBridge.PmxPerformance/Panel::cone [Public]=
+field System.Single CharacterBridge.PmxPerformance/Panel::maxWidth [Public]=
+field System.Single CharacterBridge.PmxPerformance/Panel::minWidth [Public]=
+field System.Single CharacterBridge.PmxPerformance/Panel::radius [Public]=
+field System.Single CharacterBridge.PmxPerformance/Panel::travel [Public]=
+field System.Single CharacterBridge.PmxPerformance::period [Public]=
+field System.Single CharacterBridge.Profile::ik [Public]=
+field System.Single CharacterBridge.Profile::rootLift [Public]=
+field System.Single CharacterBridge.Profile::scale [Public]=
+field System.Single CharacterBridge.Profile::studioGain [Public]=
+field System.Single CharacterBridge.Profile::viewMix [Public]=
+field System.Single CharacterBridge.RoleControl::MaxEyeMotion [Public, Static, Literal, HasDefault]=5
+field System.Single CharacterBridge.RoleControl::max [Public]=
+field System.Single CharacterBridge.RoleControl::min [Public]=
+field System.Single CharacterBridge.RoleControl::value [Public]=
+field System.Single CharacterBridge.RoleMotion::DanceWeight [Public]=
+field System.Single CharacterBridge.RoleSettings/Gaze::eyeResponse [Public]=
+field System.Single CharacterBridge.RoleSettings/Gaze::headResponse [Public]=
+field System.Single CharacterBridge.RoleSettings/SoftSlider::gain [Public, NotSerialized]=
+field System.Single CharacterBridge.RoleSettings/SoftSlider::max [Public]=
+field System.Single CharacterBridge.RoleSettings/SoftSlider::value [Public]=
+field System.Single CharacterBridge.RoleSettings/SpringControls::MaxGain [Public, Static, Literal, HasDefault]=32
+field System.Single CharacterBridge.RoleSettings/SpringControls::acceleration [Public]=
+field System.Single CharacterBridge.RoleSettings/SpringControls::damping [Public]=
+field System.Single CharacterBridge.RoleSettings/SpringControls::frequency [Public]=
+field System.Single CharacterBridge.RoleSettings/SpringControls::response [Public]=
+field System.Single CharacterBridge.RoleSettings/SpringControls::threshold [Public]=
+field System.Single CharacterBridge.RoleSettings/SpringControls::travelMM [Public]=
+field System.Single[] CharacterBridge.MotionNode::tip [Public]=
+field System.String CharacterBridge.API.Actor::Id [Public, InitOnly]=
+field System.String CharacterBridge.API.BonePose::Bone [Public, InitOnly]=
+field System.String CharacterBridge.API.Expression::Name [Public, InitOnly]=
+field System.String CharacterBridge.API.LimbGoal::End [Public, InitOnly]=
+field System.String CharacterBridge.API.SpringTip::Bone [Public, InitOnly]=
+field System.String CharacterBridge.Joint::driver [Public]=
+field System.String CharacterBridge.Joint::source [Public]=
+field System.String CharacterBridge.MotionNode::bone [Public]=
+field System.String CharacterBridge.MotionNode::group [Public]=
+field System.String CharacterBridge.MotionNode::guide [Public]=
+field System.String CharacterBridge.Outfit::action [Public]=
+field System.String CharacterBridge.Palm::forward [Public]=
+field System.String CharacterBridge.Palm::left [Public]=
+field System.String CharacterBridge.Palm::right [Public]=
+field System.String CharacterBridge.Palm::wrist [Public]=
+field System.String CharacterBridge.PmxPerformance::source [Public]=
+field System.String CharacterBridge.Profile::eyeParts [Public]=
+field System.String CharacterBridge.Profile::firstPerson [Public]=
+field System.String CharacterBridge.Profile::id [Public]=
+field System.String CharacterBridge.Profile::root [Public]=
+field System.String CharacterBridge.RoleControl::channel [Public]=
+field System.String CharacterBridge.RoleControl::description [Public]=
+field System.String CharacterBridge.RoleControl::group [Public]=
+field System.String CharacterBridge.RoleControl::id [Public]=
+field System.String CharacterBridge.RoleControl::legacySection [Public]=
+field System.String CharacterBridge.RoleControl::name [Public]=
+field System.String CharacterBridge.RoleControl::property [Public]=
+field System.String CharacterBridge.RoleControl::target [Public]=
+field System.String CharacterBridge.RoleSettings/Gaze::head [Public]=
+field System.String CharacterBridge.RoleSettings/Gaze::left [Public]=
+field System.String CharacterBridge.RoleSettings/Gaze::right [Public]=
+field System.String CharacterBridge.RoleSettings/SoftSlider::id [Public]=
+field System.String CharacterBridge.RoleSettings/SoftSlider::name [Public]=
+field System.String CharacterBridge.RoleSettings/SoftSlider::prefix [Public]=
+field System.String CharacterBridge.RoleSettings/SpringControls::label [Public]=
+field System.String CharacterBridge.RoleSettings/SpringControls::section [Public]=
+field System.String CharacterBridge.RoleSettings::label [Public]=
+field System.String[] CharacterBridge.Outfit::actionBones [Public]=
+field System.String[] CharacterBridge.Outfit::anchors [Public]=
+field System.String[] CharacterBridge.Outfit::contactPairs [Public]=
+field System.String[] CharacterBridge.Outfit::skirtRoots [Public]=
+field System.String[] CharacterBridge.Palm::fingers [Public]=
+field System.String[] CharacterBridge.PmxPerformance/Panel::bones [Public]=
+field System.String[] CharacterBridge.PmxPerformance::eyes [Public]=
+field System.String[] CharacterBridge.Profile::blinkKeys [Public]=
+field System.String[] CharacterBridge.Profile::selectors [Public]=
+field System.String[] CharacterBridge.RoleSettings/Gaze::channels [Public]=
+field UnityEngine.GameObject CharacterBridge.Rig::Model [Public, InitOnly]=
+field UnityEngine.Shader CharacterBridge.PmxPerformance::particles [Public, NotSerialized]=
+field UnityEngine.SkinnedMeshRenderer CharacterBridge.Rig::Skin [Public, InitOnly]=
+field UnityEngine.SkinnedMeshRenderer[] CharacterBridge.Rig::Drivers [Public, InitOnly]=
+field UnityEngine.Transform CharacterBridge.Rig::Anchor [Public, InitOnly]=
+field UnityEngine.Vector2 CharacterBridge.RoleSettings/Gaze::intervalSeconds [Public, NotSerialized]=
+field UnityEngine.Vector4 CharacterBridge.RoleSettings/Gaze::excursion [Public, NotSerialized]=
+method CharacterBridge.API.RoleInfo[] CharacterBridge.API.Workshop::ListRoles() [Public, Static, HideBySig] args=
+method CharacterBridge.FirstPersonPose CharacterBridge.RoleModule::CreateFirstPerson(CharacterBridge.Profile,UnityEngine.SkinnedMeshRenderer,UnityEngine.SkinnedMeshRenderer) [Public, Virtual, HideBySig, VtableLayoutMask] args=profile[None]=,avatar[None]=,host[None]=
+method CharacterBridge.HoldMotion CharacterBridge.Rig::get_CurrentHold() [Public, HideBySig, SpecialName] args=
+method CharacterBridge.MotionContacts CharacterBridge.RoleMotion::get_Contacts() [Public, HideBySig, SpecialName] args=
+method CharacterBridge.MotionContacts/Quality CharacterBridge.MotionContacts::get_Level() [Public, HideBySig, SpecialName] args=
+method CharacterBridge.PmxPerformance CharacterBridge.PmxPerformance::Parse(System.String) [Public, Static, HideBySig] args=json[None]=
+method CharacterBridge.Rig/ContactSample CharacterBridge.Rig::get_LeftContact() [Public, HideBySig, SpecialName] args=
+method CharacterBridge.Rig/ContactSample CharacterBridge.Rig::get_RightContact() [Public, HideBySig, SpecialName] args=
+method CharacterBridge.RoleModule CharacterBridge.RoleModule::Find(System.String) [Public, Static, HideBySig] args=id[None]=
+method CharacterBridge.RoleMotion CharacterBridge.RoleModule::CreateMotion(CharacterBridge.Rig,System.Collections.Generic.Dictionary`2<System.String,UnityEngine.Transform>) [Public, Virtual, HideBySig, VtableLayoutMask] args=rig[None]=,bones[None]=
+method CharacterBridge.RoleSettings CharacterBridge.RoleSettings::Parse(System.String) [Public, Static, HideBySig] args=json[None]=
+method System.Boolean CharacterBridge.API.RoleExtensions::get_Available() [Public, Static, HideBySig, SpecialName] args=
+method System.Boolean CharacterBridge.API.Workshop::TryRead(System.String,System.String,System.Single&) [Public, Static, HideBySig] args=role[None]=,control[None]=,value[Out]=
+method System.Boolean CharacterBridge.API.Workshop::TryWrite(System.String,System.String,System.Single) [Public, Static, HideBySig] args=role[None]=,control[None]=,value[None]=
+method System.Boolean CharacterBridge.FirstPersonPose::get_Valid() [Public, Virtual, HideBySig, VtableLayoutMask, Abstract, SpecialName] args=
+method System.Boolean CharacterBridge.MotionContacts::get_Active() [Public, HideBySig, SpecialName] args=
+method System.Boolean CharacterBridge.Rig::CaptureOffhand(UnityEngine.Transform) [Public, HideBySig] args=visual[None]=
+method System.Boolean CharacterBridge.Rig::IsPreview(UnityEngine.Transform) [Public, Static, HideBySig] args=t[None]=
+method System.Boolean CharacterBridge.Rig::MatchesGrip(UnityEngine.Transform) [Public, HideBySig] args=target[None]=
+method System.Boolean CharacterBridge.Rig::TryOffhandOffset(UnityEngine.Transform,UnityEngine.Vector3&) [Public, HideBySig] args=visual[None]=,offset[Out]=
+method System.Boolean CharacterBridge.Rig::Valid(System.Boolean) [Public, HideBySig] args=checkRoot[Optional, HasDefault]=False
+method System.Boolean CharacterBridge.Rig::get_HasItemRotation() [Public, HideBySig, SpecialName] args=
+method System.Boolean CharacterBridge.Rig::get_Preview() [Public, HideBySig, SpecialName] args=
+method System.Boolean CharacterBridge.Rig::get_Showing() [Public, HideBySig, SpecialName] args=
+method System.Boolean CharacterBridge.Rig::get_SupportsHands() [Public, HideBySig, SpecialName] args=
+method System.Boolean CharacterBridge.RoleControl::Matches(System.Int32) [Public, HideBySig] args=index[None]=
+method System.Collections.Generic.IReadOnlyList`1<System.String> CharacterBridge.API.RoleInfo::get_Controls() [Public, HideBySig, SpecialName] args=
+method System.IAsyncResult CharacterBridge.API.Adjust`1::BeginInvoke(CharacterBridge.API.Actor,T&,System.AsyncCallback,System.Object) [Public, Virtual, HideBySig, VtableLayoutMask] args=actor[None]=,value[None]=,callback[None]=,object[None]=
+method System.IDisposable CharacterBridge.API.Foundation::Choice(System.String,System.String,System.String,System.String,System.String[],System.String,System.Action`1<System.String>) [Public, Static, HideBySig] args=role[None]=,key[None]=,group[None]=,title[None]=,options[None]=,initial[None]=,changed[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnBone(System.String,CharacterBridge.API.Adjust`1<CharacterBridge.API.BonePose>) [Public, Static, HideBySig] args=id[None]=,callback[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnEnvironment(System.String,CharacterBridge.API.Adjust`1<CharacterBridge.API.EnvironmentResponse>) [Public, Static, HideBySig] args=id[None]=,handler[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnExpression(System.String,CharacterBridge.API.Adjust`1<CharacterBridge.API.Expression>) [Public, Static, HideBySig] args=id[None]=,handler[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnIK(System.String,CharacterBridge.API.Adjust`1<CharacterBridge.API.LimbGoal>) [Public, Static, HideBySig] args=id[None]=,callback[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnPhysics(System.String,CharacterBridge.API.Adjust`1<CharacterBridge.API.Dynamics>) [Public, Static, HideBySig] args=id[None]=,callback[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnPlayback(System.String,System.Action`2<CharacterBridge.API.Actor,CharacterBridge.API.Playback>) [Public, Static, HideBySig] args=id[None]=,handler[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnSpring(System.String,CharacterBridge.API.Adjust`1<CharacterBridge.API.SpringTip>) [Public, Static, HideBySig] args=id[None]=,callback[None]=
+method System.IDisposable CharacterBridge.API.Foundation::OnVowels(System.String,CharacterBridge.API.Adjust`1<CharacterBridge.API.Vowels>) [Public, Static, HideBySig] args=id[None]=,handler[None]=
+method System.IDisposable CharacterBridge.API.Foundation::Slider(System.String,System.String,System.String,System.String,System.Single,System.Single,System.Single,System.Action`1<System.Single>) [Public, Static, HideBySig] args=role[None]=,key[None]=,group[None]=,title[None]=,min[None]=,max[None]=,initial[None]=,changed[None]=
+method System.IDisposable CharacterBridge.API.Foundation::Toggle(System.String,System.String,System.String,System.String,System.Boolean,System.Action`1<System.Boolean>) [Public, Static, HideBySig] args=role[None]=,key[None]=,group[None]=,title[None]=,initial[None]=,changed[None]=
+method System.IDisposable CharacterBridge.API.RoleExtensions::RegisterSprings(System.String,CharacterBridge.API.RoleSpringPreset[]) [Public, Static, HideBySig] args=role[None]=,presets[None]=
+method System.Int32 CharacterBridge.API.Foundation::get_Failures() [Public, Static, HideBySig, SpecialName] args=
+method System.Int32 CharacterBridge.API.RoleInfo::get_PackageFormat() [Public, HideBySig, SpecialName] args=
+method System.Int32 CharacterBridge.API.RoleInfo::get_RenderApi() [Public, HideBySig, SpecialName] args=
+method System.Int32 CharacterBridge.MotionContacts::Strand(System.String,System.Int32,UnityEngine.Transform[],System.Single,System.Single,System.Int32,System.Single,System.Single) [Public, HideBySig] args=group[None]=,mask[None]=,bones[None]=,radius[None]=,cone[None]=,tier[Optional, HasDefault]=1,panelTravel[Optional, HasDefault]=0,frameLimit[Optional, HasDefault]=0
+method System.Int32 CharacterBridge.MotionContacts::get_Candidates() [Public, HideBySig, SpecialName] args=
+method System.Int32 CharacterBridge.MotionContacts::get_PairPushes() [Public, HideBySig, SpecialName] args=
+method System.Int32 CharacterBridge.MotionContacts::get_Pushes() [Public, HideBySig, SpecialName] args=
+method System.Int32 CharacterBridge.MotionContacts::get_Sweeps() [Public, HideBySig, SpecialName] args=
+method System.Nullable`1<System.Single> CharacterBridge.Rig::get_BodyHeading() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.API.RoleSpringPreset::get_Acceleration() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.API.RoleSpringPreset::get_Damping() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.API.RoleSpringPreset::get_Frequency() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.API.RoleSpringPreset::get_Response() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.API.RoleSpringPreset::get_Threshold() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.API.RoleSpringPreset::get_TravelMM() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.ArtistStyle::Advance(System.Single,System.Single,System.Single) [Public, HideBySig] args=wet[None]=,rain[None]=,dt[None]=
+method System.Single CharacterBridge.FirstPersonPose::get_Scale() [Public, Virtual, HideBySig, VtableLayoutMask, Abstract, SpecialName] args=
+method System.Single CharacterBridge.IArmClearance::get_Clearance() [Public, Virtual, HideBySig, VtableLayoutMask, Abstract, SpecialName] args=
+method System.Single CharacterBridge.PmxPerformance::Get(System.String,System.Single) [Public, HideBySig] args=key[None]=,fallback[Optional, HasDefault]=0
+method System.Single CharacterBridge.Rig::get_ArmRatio() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_BodyRatio() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_HandHeightRatio() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_HostRatio() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_ItemScale() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_MaxContactError() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_MaxUnreachable() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_Size() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_Stature() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.Rig::get_VisualScale() [Public, HideBySig, SpecialName] args=
+method System.Single CharacterBridge.RoleControl::Clamp(System.Single) [Public, HideBySig] args=input[None]=
+method System.Single CharacterBridge.RoleModule::FitScale(CharacterBridge.Profile,System.Collections.Generic.Dictionary`2<System.String,UnityEngine.Vector3>,System.Collections.Generic.Dictionary`2<System.String,UnityEngine.Vector3>,System.Collections.Generic.Dictionary`2<System.String,System.String>,System.Single) [Public, Virtual, HideBySig, VtableLayoutMask] args=p[None]=,model[None]=,host[None]=,drivers[None]=,standard[None]=
+method System.Single CharacterBridge.RoleModule::MotionGain(CharacterBridge.MotionNode) [Public, Virtual, HideBySig, VtableLayoutMask] args=node[None]=
+method System.String CharacterBridge.API.RoleInfo::get_Id() [Public, HideBySig, SpecialName] args=
+method System.String CharacterBridge.API.RoleInfo::get_Label() [Public, HideBySig, SpecialName] args=
+method System.String CharacterBridge.API.RoleInfo::get_Version() [Public, HideBySig, SpecialName] args=
+method System.String CharacterBridge.API.RoleSpringPreset::get_Label() [Public, HideBySig, SpecialName] args=
+method System.String CharacterBridge.API.RoleSpringPreset::get_Prefix() [Public, HideBySig, SpecialName] args=
+method System.String CharacterBridge.API.RoleSpringPreset::get_Section() [Public, HideBySig, SpecialName] args=
+method System.String CharacterBridge.API.RoleSpringPreset::get_Slider() [Public, HideBySig, SpecialName] args=
+method System.String CharacterBridge.RoleModule::get_LocalParameters() [Public, Virtual, HideBySig, VtableLayoutMask, SpecialName] args=
+method System.String CharacterBridge.RoleSettings::PathFor(System.String) [Public, Static, HideBySig] args=id[None]=
+method System.Void CharacterBridge.API.Actor::.ctor(System.String,System.Int32,System.Boolean) [Public, HideBySig, SpecialName, RTSpecialName] args=id[None]=,instance[None]=,preview[None]=
+method System.Void CharacterBridge.API.Adjust`1::.ctor(System.Object,System.IntPtr) [Public, HideBySig, SpecialName, RTSpecialName] args=object[None]=,method[None]=
+method System.Void CharacterBridge.API.Adjust`1::EndInvoke(T&,System.IAsyncResult) [Public, Virtual, HideBySig, VtableLayoutMask] args=value[None]=,result[None]=
+method System.Void CharacterBridge.API.Adjust`1::Invoke(CharacterBridge.API.Actor,T&) [Public, Virtual, HideBySig, VtableLayoutMask] args=actor[None]=,value[None]=
+method System.Void CharacterBridge.API.RoleSpringPreset::.ctor(System.String,System.String,System.String,System.String,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single) [Public, HideBySig, SpecialName, RTSpecialName] args=slider[None]=,prefix[None]=,section[None]=,label[None]=,response[None]=,frequency[None]=,damping[None]=,threshold[None]=,acceleration[None]=,travelMM[None]=
+method System.Void CharacterBridge.API.Workshop::add_Loaded(System.Action`1<CharacterBridge.API.RoleInfo>) [Public, Static, HideBySig, SpecialName] args=value[None]=
+method System.Void CharacterBridge.API.Workshop::add_Unloaded(System.Action`1<System.String>) [Public, Static, HideBySig, SpecialName] args=value[None]=
+method System.Void CharacterBridge.API.Workshop::remove_Loaded(System.Action`1<CharacterBridge.API.RoleInfo>) [Public, Static, HideBySig, SpecialName] args=value[None]=
+method System.Void CharacterBridge.API.Workshop::remove_Unloaded(System.Action`1<System.String>) [Public, Static, HideBySig, SpecialName] args=value[None]=
+method System.Void CharacterBridge.ArtistStyle::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.ArtistStyle::Validate() [Public, HideBySig] args=
+method System.Void CharacterBridge.FirstPersonContacts::set_ContactQuality(CharacterBridge.MotionContacts/Quality) [Public, Virtual, HideBySig, VtableLayoutMask, Abstract, SpecialName] args=value[None]=
+method System.Void CharacterBridge.FirstPersonPose::Sample(System.Single) [Public, Virtual, HideBySig, VtableLayoutMask, Abstract] args=strength[None]=
+method System.Void CharacterBridge.IArmClearance::Frame(UnityEngine.Matrix4x4) [Public, Virtual, HideBySig, VtableLayoutMask, Abstract] args=to[None]=
+method System.Void CharacterBridge.IArmClearance::Guard(UnityEngine.Vector3,System.Single,UnityEngine.Vector3&) [Public, Virtual, HideBySig, VtableLayoutMask, Abstract] args=point[None]=,radius[None]=,correction[None]=
+method System.Void CharacterBridge.Joint::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.JointSettings::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.JointSettings::Tune(System.Single,System.Single,System.Single,System.Single) [Public, HideBySig] args=f[None]=,d[None]=,angle[None]=,coupling[None]=
+method System.Void CharacterBridge.MotionContacts::.ctor(CharacterBridge.Rig) [Public, HideBySig, SpecialName, RTSpecialName] args=rig[None]=
+method System.Void CharacterBridge.MotionContacts::Capsule(System.Int32,UnityEngine.Transform,UnityEngine.Vector3,UnityEngine.Transform,UnityEngine.Vector3,System.Single,System.Int32) [Public, HideBySig] args=mask[None]=,a[None]=,start[None]=,b[None]=,end[None]=,radius[None]=,tier[Optional, HasDefault]=1
+method System.Void CharacterBridge.MotionContacts::Inspect(System.Action`2<System.String,System.Single>) [Public, HideBySig] args=record[None]=
+method System.Void CharacterBridge.MotionContacts::Ornament(System.String,System.Int32,UnityEngine.Transform,UnityEngine.Transform[],UnityEngine.Vector3[],System.Single[],System.Single) [Public, HideBySig] args=label[None]=,mask[None]=,root[None]=,bones[None]=,centers[None]=,radii[None]=,travel[None]=
+method System.Void CharacterBridge.MotionContacts::Pair(System.Int32,System.Int32,System.Int32,System.Int32,System.Single,System.Single,System.Int32,System.Int32,System.Single) [Public, HideBySig] args=a[None]=,i[None]=,b[None]=,j[None]=,min[None]=,max[Optional, HasDefault]=0,tier[Optional, HasDefault]=3,bridgeMask[Optional, HasDefault]=0,radius[Optional, HasDefault]=0
+method System.Void CharacterBridge.MotionContacts::Restore() [Public, HideBySig] args=
+method System.Void CharacterBridge.MotionNode::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.Outfit::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.Palm::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.PmxPerformance/Panel::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.PmxPerformance::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.PmxPerformance::Bind(UnityEngine.SkinnedMeshRenderer) [Public, HideBySig] args=skin[None]=
+method System.Void CharacterBridge.PmxPerformance::Set(System.String,System.Single) [Public, HideBySig] args=key[None]=,value[None]=
+method System.Void CharacterBridge.Profile::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.Profile::Validate() [Public, HideBySig] args=
+method System.Void CharacterBridge.Rig::.ctor(CharacterBridge.Profile,UnityEngine.GameObject,UnityEngine.SkinnedMeshRenderer[]) [Public, HideBySig, SpecialName, RTSpecialName] args=p[None]=,prefab[None]=,parts[None]=
+method System.Void CharacterBridge.Rig::.ctor(CharacterBridge.Profile,UnityEngine.GameObject,UnityEngine.SkinnedMeshRenderer[],System.Single) [Public, HideBySig, SpecialName, RTSpecialName] args=p[None]=,prefab[None]=,parts[None]=,size[None]=
+method System.Void CharacterBridge.Rig::ClearContacts() [Public, HideBySig] args=
+method System.Void CharacterBridge.Rig::Dispose() [Public, Final, Virtual, HideBySig, VtableLayoutMask] args=
+method System.Void CharacterBridge.Rig::SetHostRatio(System.Single) [Public, HideBySig] args=value[None]=
+method System.Void CharacterBridge.Rig::SetPreview(System.Boolean) [Public, HideBySig] args=state[None]=
+method System.Void CharacterBridge.Rig::Show() [Public, HideBySig] args=
+method System.Void CharacterBridge.Rig::SyncVisibility() [Public, HideBySig] args=
+method System.Void CharacterBridge.Rig::UpdateContacts(UnityEngine.Transform,System.Single,System.Single,CharacterBridge.HandValues,System.Single,System.Int32,CharacterBridge.MotionContacts/Quality) [Public, HideBySig] args=visual[None]=,height[None]=,size[None]=,values[None]=,dt[None]=,detail[None]=,quality[None]=
+method System.Void CharacterBridge.Rig::UpdateHeldPose(System.Single,System.Single) [Public, HideBySig] args=handHeight[None]=,itemStrength[None]=
+method System.Void CharacterBridge.Rig::UpdateInteraction(UnityEngine.Transform,CharacterBridge.HoldMotion,System.Single,System.Single,CharacterBridge.HandValues,System.Single,System.Int32,CharacterBridge.MotionContacts/Quality,CharacterBridge.TreatmentSite,System.Boolean) [Public, HideBySig] args=visual[None]=,motion[None]=,height[None]=,size[None]=,values[None]=,dt[None]=,detail[None]=,quality[None]=,treatment[Optional, HasDefault]=0,reaching[Optional, HasDefault]=False
+method System.Void CharacterBridge.Rig::UpdateMeleeContacts(UnityEngine.Transform,CharacterBridge.HandValues,System.Single,System.Int32,CharacterBridge.MotionContacts/Quality) [Public, HideBySig] args=visual[None]=,values[None]=,dt[None]=,detail[None]=,quality[None]=
+method System.Void CharacterBridge.Rig::UpdatePose() [Public, HideBySig] args=
+method System.Void CharacterBridge.Rig::UpdatePose(System.Single) [Public, HideBySig] args=handHeight[None]=
+method System.Void CharacterBridge.Rig::UpdatePose(System.Single,System.Single) [Public, HideBySig] args=handHeight[None]=,itemStrength[None]=
+method System.Void CharacterBridge.Rig::UpdateRelaxedPose(System.Single,System.Single,System.Single) [Public, HideBySig] args=height[None]=,strength[None]=,extra[None]=
+method System.Void CharacterBridge.RoleControl::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.RoleControl::Apply(UnityEngine.Material,System.Single) [Public, HideBySig] args=mat[None]=,input[None]=
+method System.Void CharacterBridge.RoleControl::Validate(CharacterBridge.RoleSettings) [Public, Static, HideBySig] args=role[None]=
+method System.Void CharacterBridge.RoleControl::ValidateShaders(CharacterBridge.RoleSettings,UnityEngine.Material[],UnityEngine.Shader) [Public, Static, HideBySig] args=role[None]=,materials[None]=,portrait[None]=
+method System.Void CharacterBridge.RoleModule::.ctor() [Family, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.RoleModule::Configure(CharacterBridge.Profile) [Public, Virtual, HideBySig, VtableLayoutMask] args=p[None]=
+method System.Void CharacterBridge.RoleModule::Register(System.String,CharacterBridge.RoleModule) [Public, Static, HideBySig] args=id[None]=,provider[None]=
+method System.Void CharacterBridge.RoleModule::SetParameter(System.String,System.Single) [Public, Virtual, HideBySig, VtableLayoutMask] args=key[None]=,value[None]=
+method System.Void CharacterBridge.RoleModule::Tune(CharacterBridge.MotionNode,CharacterBridge.JointSettings) [Public, Virtual, HideBySig, VtableLayoutMask] args=node[None]=,joint[None]=
+method System.Void CharacterBridge.RoleModule::Unregister(System.String,CharacterBridge.RoleModule) [Public, Static, HideBySig] args=id[None]=,provider[None]=
+method System.Void CharacterBridge.RoleMotion::.ctor() [Family, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.RoleMotion::AfterSprings(System.Boolean) [Public, Virtual, HideBySig, VtableLayoutMask] args=active[None]=
+method System.Void CharacterBridge.RoleMotion::BeforePose() [Public, Virtual, HideBySig, VtableLayoutMask] args=
+method System.Void CharacterBridge.RoleMotion::BeforeSprings(System.Single,System.Single,System.Boolean) [Public, Virtual, HideBySig, VtableLayoutMask] args=dt[None]=,strength[None]=,reset[None]=
+method System.Void CharacterBridge.RoleMotion::Restore() [Public, Virtual, HideBySig, VtableLayoutMask] args=
+method System.Void CharacterBridge.RoleMotion::set_Contacts(CharacterBridge.MotionContacts) [Family, HideBySig, SpecialName] args=value[None]=
+method System.Void CharacterBridge.RoleSettings/Gaze::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.RoleSettings/SoftSlider::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.RoleSettings/SpringControls::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.RoleSettings::.ctor() [Public, HideBySig, SpecialName, RTSpecialName] args=
+method System.Void CharacterBridge.RoleSettings::ValidateSkin(UnityEngine.SkinnedMeshRenderer) [Public, HideBySig] args=skin[None]=
+method UnityEngine.Mesh CharacterBridge.RoleModule::PrepareMesh(UnityEngine.Mesh) [Public, Virtual, HideBySig, VtableLayoutMask] args=source[None]=
+method UnityEngine.Quaternion CharacterBridge.MotionSpace::Swing(UnityEngine.Vector3,UnityEngine.Vector3) [Public, Static, HideBySig] args=a[None]=,b[None]=
+method UnityEngine.Quaternion CharacterBridge.Rig::get_ItemRotation() [Public, HideBySig, SpecialName] args=
+method UnityEngine.SkinnedMeshRenderer CharacterBridge.Rig::UpdateLower(System.Boolean) [Public, HideBySig] args=localFirstPerson[None]=
+method UnityEngine.Vector3 CharacterBridge.MotionContacts::Rest(UnityEngine.Transform) [Public, HideBySig] args=t[None]=
+method UnityEngine.Vector3 CharacterBridge.MotionSpace::Bend(UnityEngine.Vector3,UnityEngine.Vector3,System.Single) [Public, Static, HideBySig] args=axis[None]=,tip[None]=,radians[None]=
+method UnityEngine.Vector3 CharacterBridge.MotionSpace::Offset(UnityEngine.Transform,UnityEngine.Transform) [Public, Static, HideBySig] args=root[None]=,bone[None]=
+method UnityEngine.Vector3 CharacterBridge.Rig::get_HandOffset() [Public, HideBySig, SpecialName] args=
+method UnityEngine.Vector3 CharacterBridge.Rig::get_ItemOffset() [Public, HideBySig, SpecialName] args=
+method UnityEngine.Vector3 CharacterBridge.Rig::get_ItemPivot() [Public, HideBySig, SpecialName] args=
+method UnityEngine.Vector3 CharacterBridge.Rig::get_MagazineOffset() [Public, HideBySig, SpecialName] args=
+method UnityEngine.Vector3 CharacterBridge.Rig::get_RootTarget() [Public, HideBySig, SpecialName] args=
+method UnityEngine.Vector3 CharacterBridge.RoleMotion::Airflow(System.Single) [Public, Virtual, HideBySig, VtableLayoutMask] args=delay[None]=
+method UnityEngine.Vector4 CharacterBridge.RoleModule::get_LowLightSkin() [Public, Virtual, HideBySig, VtableLayoutMask, SpecialName] args=
+type CharacterBridge.API.Actor [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.Adjust`1 [Public, Sealed] base=System.MulticastDelegate interfaces=
+type CharacterBridge.API.BonePose [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.Dynamics [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.EnvironmentFrame [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.EnvironmentResponse [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.Expression [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.Foundation [Public, Abstract, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.API.LimbGoal [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.Playback [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.PlaybackStage [Public, Sealed] base=System.Enum interfaces=
+type CharacterBridge.API.RoleExtensions [Public, Abstract, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.API.RoleInfo [Public, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.API.RoleSpringPreset [Public, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.API.SpringTip [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.Vowels [Public, SequentialLayout, Sealed, BeforeFieldInit] base=System.ValueType interfaces=
+type CharacterBridge.API.Workshop [Public, Abstract, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.ArtistStyle [Public, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.FirstPersonContacts [Public, Interface, Abstract, BeforeFieldInit] base= interfaces=
+type CharacterBridge.FirstPersonPose [Public, Interface, Abstract, BeforeFieldInit] base= interfaces=System.IDisposable
+type CharacterBridge.IArmClearance [Public, Interface, Abstract, BeforeFieldInit] base= interfaces=
+type CharacterBridge.Joint [Public, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.JointSettings [Public, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.MotionContacts [Public, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.MotionContacts/Quality [NestedPublic, Sealed] base=System.Enum interfaces=
+type CharacterBridge.MotionNode [Public, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.MotionSpace [Public, Abstract, Sealed, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.Outfit [Public, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.Palm [Public, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.PmxPerformance [Public, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.PmxPerformance/Panel [NestedPublic, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.Profile [Public, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.Rig [Public, Sealed, BeforeFieldInit] base=System.Object interfaces=System.IDisposable
+type CharacterBridge.RoleControl [Public, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.RoleModule [Public, Abstract, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.RoleMotion [Public, Abstract, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.RoleSettings [Public, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.RoleSettings/Gaze [NestedPublic, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.RoleSettings/SoftSlider [NestedPublic, Sealed, Serializable, BeforeFieldInit] base=System.Object interfaces=
+type CharacterBridge.RoleSettings/SpringControls [NestedPublic, Sealed, BeforeFieldInit] base=System.Object interfaces=

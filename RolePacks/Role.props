@@ -7,9 +7,16 @@
          as the client so their portable PDB paths cannot change the DLL per checkout. -->
     <PathMap>$(MSBuildProjectDirectory)=/_/Roles/$(AssemblyName),$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../SDK'))=/_/Bridge</PathMap>
   </PropertyGroup>
-  <Import Project="../SDK/Il2Cpp.props" />
+  <Import Project="../SDK/Il2Cpp.props" Condition="'$(ApiOnly)' != 'true'" />
+  <PropertyGroup Condition="'$(ApiOnly)' == 'true'">
+    <GameDir Condition="'$(GameDir)' == ''">$(CB_GAME)</GameDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ApiOnly)' == 'true'">
+    <Reference Include="$(GameDir)/BepInEx/core/BepInEx.Core.dll;$(GameDir)/BepInEx/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
+  </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../../SDK/Client/CharacterBridge.csproj" Private="false" />
-    <Reference Include="$(Interop)/UnityEngine.AnimationModule.dll;$(Interop)/Comfort.dll" Private="false" />
+    <ProjectReference Condition="'$(ApiOnly)' == 'true'" Include="../../SDK/API/CharacterBridge.API.csproj" Private="false" />
+    <ProjectReference Condition="'$(ApiOnly)' != 'true'" Include="../../SDK/Client/CharacterBridge.csproj" Private="false" />
+    <Reference Condition="'$(ApiOnly)' != 'true'" Include="$(Interop)/UnityEngine.AnimationModule.dll;$(Interop)/Comfort.dll" Private="false" />
   </ItemGroup>
 </Project>

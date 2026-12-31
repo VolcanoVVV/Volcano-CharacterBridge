@@ -15,6 +15,7 @@ internal static class LocalRoles
         var ids = File.ReadAllLines(Path.Combine(root, "..", "SDK", "Tools", "RoleExtensions.txt"));
         if (ids.Length == 0 || ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length)
             throw new InvalidDataException("Invalid role extension list");
+        using var host = new RoleExtensionHost();
         foreach (string id in ids)
         {
             if (id.Length is < 2 or > 30 || !char.IsAsciiLetter(id[0]) || !id.All(char.IsAsciiLetterOrDigit))
@@ -24,9 +25,23 @@ internal static class LocalRoles
             var entry = assembly.GetType($"LocalRoles.{id}Entry", true);
             if (entry.BaseType != typeof(BasePlugin) || assembly.GetName().Name != $"LocalRole.{id}")
                 throw new InvalidDataException(id + " plugin identity");
-            var provider = assembly.GetExportedTypes().Single(t => !t.IsAbstract && typeof(RoleModule).IsAssignableFrom(t));
-            var module = (RoleModule)Activator.CreateInstance(provider);
-            RoleModule.Register(id, module);
+            IDisposable lease = null;
+            RoleModule module;
+            var references = assembly.GetReferencedAssemblies().Select(r => r.Name).ToArray();
+            if (references.Contains("CharacterBridge.API"))
+            {
+                if (references.Contains("CharacterBridge")) throw new InvalidDataException("Mixed role contract");
+                var provider = assembly.GetType($"LocalRoles.{id}Module", true);
+                lease = (IDisposable)provider.GetMethod("Register", BindingFlags.Public | BindingFlags.Static).Invoke(null, null);
+                module = RoleModule.Find(id);
+                if (lease == null || module == null) throw new InvalidDataException("No role lease " + id);
+            }
+            else
+            {
+                var provider = assembly.GetExportedTypes().Single(t => !t.IsAbstract && typeof(RoleModule).IsAssignableFrom(t));
+                module = (RoleModule)Activator.CreateInstance(provider);
+                RoleModule.Register(id, module);
+            }
             try
             {
                 if (!ReferenceEquals(module, RoleModule.Find(id))) throw new InvalidDataException(id + " register");
@@ -38,7 +53,17 @@ internal static class LocalRoles
                 var file = new ConfigFile(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N") + ".cfg"), false)
                     { SaveOnConfigSet = false };
                 var role = new RoleSettings { label = id };
+                if (id == "Yvonne")
+                {
+                    if (lease == null) throw new InvalidDataException("Yvonne must use the public contract");
+                    role.soft = [RoleExtensionTests.Slider("chest", "Chest_")];
+                    module.Configure(new Profile { id = id, art = new ArtistStyle { role = role } });
+                    if (role.soft[0].spring is not { response: 2.5f, frequency: 3.4f, damping: .45f, threshold: 0,
+                        acceleration: 18, travelMM: 48, section: "Chest", label: "胸部物理" })
+                        throw new InvalidDataException("Yvonne spring defaults changed");
+                }
                 var bindings = new WorkshopRuntime.RoleBindings(file, id, role);
+                if (id == "Yvonne") RoleExtensionTests.Exercise(file, id, bindings, role.soft[0].spring);
                 var section = "Physics." + id;
                 var keys = file.Keys.Where(k => k.Section.StartsWith("Physics.", StringComparison.Ordinal)).ToArray();
                 if (keys.Any(k => k.Section != section)) throw new InvalidDataException("Parameters leaked into " + id);
@@ -86,7 +111,11 @@ internal static class LocalRoles
                 }
                 if (File.Exists(file.ConfigFilePath)) throw new InvalidDataException("Settings written by test");
             }
-            finally { RoleModule.Unregister(id, module); }
+            finally
+            {
+                if (lease != null) lease.Dispose();
+                else RoleModule.Unregister(id, module);
+            }
             if (RoleModule.Find(id) != null) throw new InvalidDataException(id + " unregister");
             Console.WriteLine($"PASS local role {id} registration and release");
         }
