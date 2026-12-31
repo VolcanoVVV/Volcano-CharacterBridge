@@ -278,7 +278,7 @@ pwsh -NoProfile -File ./docs/tools/Install-Skills.ps1 -Install
 <p>文档维护见<a href="#index-ai">归档规则</a>，历史数值复核见<a href="#qa">验收手册</a>。</p>
 </article>
 <article data-group="human" id="architecture" tabindex="-1" aria-label="模块界限"><div class="chapter"><span>开发者　/　02</span><a href="architecture/%E7%95%8C%E9%99%90.md">Markdown 源文件 ↗</a></div>
-<h1>修改界限与模块契约</h1><nav class="outline" aria-label="本章小节"><a href="#architecture--1">一张图看清数据流</a><a href="#architecture--2">谁能改什么</a><a href="#architecture--3">三种边界经常被混淆</a><a href="#architecture--7">一个可拆掉的角色扩展</a><a href="#architecture--9">如何增加、拔掉或替换</a></nav>
+<h1>修改界限与模块契约</h1><nav class="outline" aria-label="本章小节"><a href="#architecture--1">一张图看清数据流</a><a href="#architecture--2">谁能改什么</a><a href="#architecture--3">三种边界经常被混淆</a><a href="#architecture--8">一个可拆掉的角色扩展</a><a href="#architecture--10">如何增加、拔掉或替换</a></nav>
 <p><a href="#coupling">实际耦合与复核</a> · <a href="#home">交接首页</a> · <a href="#architecture-ai">AI 变更检查</a> · <a href="#runtime">客户端与服务端</a> · <a href="#roles">模型</a> · <a href="#shaders">画风</a> · <a href="#qa">验收</a></p>
 <p><strong>先问差异属于谁。</strong> 换掉角色就消失，先查角色输入。换同一画风的不同角色仍能复现，查画风及其编译。不同画风都只在某个镜头出错，先查相机、时序与环境。多个角色都缺资源，查注册、路由和依赖。只有第三方插件启用时出错，先隔离适配器。以上都是定位假设，要用对照验证。</p>
 <h2 id="architecture--1">一张图看清数据流</h2>
@@ -389,27 +389,61 @@ BepInEx/plugins/CharacterBridge/Roles/&lt;ID&gt;/        受信任的 LocalRole.
 BepInEx/plugins/CharacterBridge/Dance/           可选动作附属插件
   Travel/                                        可选旧动作位移补偿
 SPT_Runtime/user/mods/CharacterBridge.Server/    公共服务器逻辑
+  bundles/characterbridge/actions/               每个 dance-&lt;slug&gt;-NNN.bundle 一项，也接受原名旧库
   Roles/&lt;ID&gt;/                                    CharacterBridge.Server.json、db、bundles.json 与资源
     bundles/volcano_&lt;id&gt;/                        head、top、bottom、hands
     bundles/characterbridge/                      &lt;id&gt;.bundle 与可选 actions/&lt;id&gt;.bundle
 </code></pre>
 <p><code>&lt;ID&gt;</code> 保留登记大小写，<code>&lt;id&gt;</code> 是对应小写键。作者原生输入 <code>ServerTemplates</code>、暂存 <code>ServerStage</code> 与玩家可装的 <code>Roles</code> 目录不能互换。服务器登记数据提供资源索引，客户端通过 SPT 内容接口发现资源。客户端插件、设置与可选卡片仍需按安装清单在相应客户端提供。不要假定联机时每台机器的 BepInEx 目录会同步。</p>
 <p><strong>迁移和回退</strong>　关闭两端，备份当前安装与配置。将旧 <code>plugins/CharacterBridgeRoles</code> 和 <code>plugins/CharacterBridge.Dance</code> 移出 <code>plugins</code>，改目录名仍可能被扫描。新包装入上述路径。旧的 <code>Travel</code> 要保留，按<a href="../SDK/Docs/Dance.md">动作说明</a>校验后放到新位置。不要用旧角色 ZIP 覆盖新安装。合并包只从本次验收的 Core、Dance 和登记的本地 DLL 组装，不改变分包的依赖方向。回退时离线换回整组核心、API 和原扩展，恢复原目录和配置，每个插件只保留一个活动副本。</p>
-<h3 id="architecture--5">通用、专属与私有渲染</h3>
+<h3 id="architecture--5">一项动作经过的四个模块</h3>
+<div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>模块</th>
+<th>契约</th>
+<th>不应承担的职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../SDK/Tools/New-ActionPack.ps1">动作导出器</a></td>
+<td>轨道、匹配表情和显式音频组成自足文件。一个 ZIP 对应一个动作，可单独升级</td>
+<td>不从安装目录猜音频，不覆盖原始轨道，不把 DLL 塞进动作包</td>
+</tr>
+<tr>
+<td><a href="../SDK/SharedServer/ActionRegistration.cs">公共服务端</a></td>
+<td>2.1.0 启动时只扫描动作直属文件，按 SPT 的键、长度和 CRC 注册，错误隔离到单个文件</td>
+<td>不决定角色骨架或轮盘槽位，不改账号配置，不生成需要合并的资源清单</td>
+</tr>
+<tr>
+<td><a href="../SDK/Dance/ActionCatalog.cs">Dance 附属</a></td>
+<td>通过 SPT 发现、校验、异步加载，按角色检查骨架和表情。旧库保持原键。无可用动作时核心照常工作</td>
+<td>不在输入或相机回调里等待资源，不把动作、镜头和 N 键写进 Core</td>
+</tr>
+<tr>
+<td><a href="../SDK/Unity/Assets/Runtime/WheelState.cs">轮盘</a></td>
+<td>新模块保存资源键、轨道、签名。专属待机另按角色隔离。缺席时保留原绑定</td>
+<td>运行时编号可能重排，不能把空出的旧号直接当作同一作品</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../CharacterBridge.slnx">开发解决方案</a>按 Client、Server 展示 12 个生产项目。新增本地插件同时核对 <code>RoleExtensions.txt</code>、扩展工程和解决方案中的分组，依赖检查会比对三者。打包合并的是安装布局，源码仍按进程、程序集和编译输入分开。角色自带的动作继续随角色数据装卸。独立动作放在公共服务端自己的 <code>bundles</code> 内，不改角色库。增删后重启两端，禁用 Dance 不影响角色注册。详见<a href="../SDK/Docs/Dance.md">安装、迁移与限制</a>。</p>
+<h3 id="architecture--6">通用、专属与私有渲染</h3>
 <ul>
 <li><strong>所有画风需要新的天空采样</strong>。客户端采样一次并定义空间、单位、缺省和失效回收。通用渲染层消费中性数据。画风按自己的响应函数着色。先用两个独立样例证明公共需求。</li>
 <li><strong>一款游戏的头发高光</strong>。在对应 Games 模块与编辑器画风配置定义通道和方程，角色配方提供头发区域与控制贴图。其他画风的编译闭包不应带入此实现。</li>
 <li><strong>只给一人修刘海或手套</strong>。先定位原始槽、UV、法线、染色、遮罩和配方，有必要时用角色私有实现。把“第 7 槽颜色加亮”写进公共客户端会污染其他角色。</li>
 <li><code>Toon</code> 与 <code>Portrait</code> 描述着色与绘制用途。相机和资源绑定由客户端决定。天气由场景提供，湿润比例由材质与角色状态消费。卡片是预烘焙图片，三者不可互相代替。</li>
 </ul>
-<h3 id="architecture--6">编辑器钩子、实例运动与通用协议</h3>
+<h3 id="architecture--7">编辑器钩子、实例运动与通用协议</h3>
 <p>本机角色能力按配方、<a href="../RolePacks/README.md">公开接口</a>、核心钩子依次判断。工坊柔体预设可选 <code>ApiOnly</code>。<code>RoleExtensions</code> 和旧 <code>RoleModule</code> 共用一个注册表，每人一个提供者。核心只把匹配的预设复制到各自实例，不保存角色名称、物理值或前缀。需要取得网格或驱动骨骼才使用下方的完整钩子。</p>
 <ul>
 <li><code>RoleAuthoring</code> 在构建时提供 <code>Prepare / MeshReady / Initialize / Upgrade / BeforeBake</code>。首次初始化和旧配方升级分别测试。不要用运行时每帧代码重做静态贴图烘焙。</li>
 <li><code>RoleModule</code> 按 ID 注册。检查 <code>Configure / Tune / PrepareMesh / CreateFirstPerson / CreateMotion</code>。返回新网格时所有权留在插件。<code>RoleMotion</code> 处理单实例运动与恢复，状态不得在同 ID 的两个视图间共享。缺少依赖或返回空时保留通用路径。</li>
 <li><code>assets/characterbridge.json</code> 是包内资源地址。<a href="../SDK/Unity/Assets/Runtime/PackageContract.cs">PackageContract</a> 区分包格式、最低客户端、顶点布局、Render API、Rig API、Workshop API、必需和可选能力。未知必需能力应拒绝，未知可选项报告不可用。不能把损坏的声明降格为旧包。当前 0.9.0 的典型新包为格式 1、Render 2、Rig 1、Workshop 1。角色自身 version 与客户端版本、画风代号相互独立。</li>
 </ul>
-<h2 id="architecture--7">一个可拆掉的角色扩展</h2>
+<h2 id="architecture--8">一个可拆掉的角色扩展</h2>
 <p><strong>问题</strong>　只有一个角色的一节耳尖需要把抖动幅度降为原来的 65%。游戏的同一套画风不应改变，另一个角色即使有同名骨也不应改变。这个系数与服装高光和摄像机都没有关系。</p>
 <p>先查配方与已有控制能否表达。确需代码时参见 <a href="examples/Probe01/Entry.cs">Probe01 入口和实现</a>、<a href="examples/Probe01/Role.csproj.in">项目模板</a>、<a href="examples/Probe01/Verify.cs">独立断言</a>。例子沿用 <a href="../RolePacks/Role.props">Role.props</a> 及 <a href="../SDK/Unity/Assets/Runtime/RoleModule.cs">RoleModule</a>。它只演示本机扩展，不改公共调度。用已有 5.0 测试安装中的 interop 和 .NET 10 SDK，在新目录运行。</p>
 <pre><code class="language-powershell">$lab = Join-Path $env:TEMP ('CB-Extension-' + [guid]::NewGuid().ToString('N').Substring(0,8))
@@ -417,7 +451,7 @@ pwsh -NoProfile -File ./docs/examples/Invoke-ExtensionProbe.ps1 -Destination $la
 if ($LASTEXITCODE) { throw &quot;保留并检查 $lab&quot; }
 </code></pre>
 <p><a href="examples/Invoke-ExtensionProbe.ps1">脚本</a>先验清单并隔离复制，再把副本的扩展登记表限定为 Probe01，保留原表和原始收据。该试件不用于发布。它运行现有 <a href="../SDK/Tools/BuildRoleExtensions.ps1">BuildRoleExtensions</a> 与 <a href="../SDK/Tests/IL2CPP/LocalRoles.cs">LocalRoles</a> 检查，再核对目标骨、别的骨、错误分组、另一模块、错误所有者注销、成对释放。看 <code>EXTENSION LAB PASS</code>、<code>registration.log</code> 和 <code>contract.log</code>。基础 PMX 试件没有耳链，因此用合成节点测逻辑。画面效果还需带真实耳链的角色。</p>
-<h3 id="architecture--8">从试件接到真实角色</h3>
+<h3 id="architecture--9">从试件接到真实角色</h3>
 <ol>
 <li>在 5.0 仓库中建立 <code>RolePacks/&lt;ID&gt;/Role.csproj</code> 与入口，按角色实际许可处理。<code>.csproj.in</code> 仅为教学模板。检查插件 GUID <code>local.characterbridge.&lt;小写ID&gt;</code>、类 <code>LocalRoles.&lt;ID&gt;Entry</code>、DLL <code>LocalRole.&lt;ID&gt;</code>、依赖 <code>com.volcano.characterbridge</code> 的版本与发布组件匹配。使用一个可实例化的公开模块实现。测试源码和断言不进玩家 DLL。</li>
 <li>在 <a href="../SDK/Tools/RoleExtensions.txt">RoleExtensions.txt</a> 登记精确 ID，保留别的角色。构建脚本会略过未登记 ID，必须看到目标的 <code>EXTENSION PASS</code> 和正确 DLL。新增登记和项目后按 SDK 的测试和清单顺序处理。无本地代码的角色不用登记。服务端只提供角色身份与数据。</li>
@@ -426,7 +460,7 @@ if ($LASTEXITCODE) { throw &quot;保留并检查 $lab&quot; }
 <li>真正的实时参数应检查 <a href="../SDK/Client/ModuleParameters.cs">ModuleParameters</a> 与 <a href="../SDK/Client/RoleBindings.cs">RoleBindings</a>。本地模块提供 <code>LocalParameters</code> 的版本 1 JSON，正文长度上限 16,384 个字符、至多 32 个控件。id 唯一、最长 48 个字母数字或下划线，name、group 非空，min、value、max 在允许范围内。落到 <code>Physics.&lt;ID&gt;</code> 后，<code>SyncModule</code> 经 <code>SetParameter</code> 把新值交给真实计算。逐项验证最小、最大、默认值和无扩展回退。已缓存的数据需要明确的失效和重建路径。</li>
 <li>用 <a href="#qa">5.0 构建和单包检查</a> 组装完整包。参照<a href="../RolePacks/README.md">角色扩展说明</a>与<a href="#roles">已验证的角色构建路径</a>。扩展、角色数据与核心分开验证。启动前移开独立试验副本中的该扩展，确认基础模型可用且没有专属参数残留。</li>
 </ol>
-<h2 id="architecture--9">如何增加、拔掉或替换</h2>
+<h2 id="architecture--10">如何增加、拔掉或替换</h2>
 <div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
 <thead>
 <tr>
@@ -470,10 +504,23 @@ if ($LASTEXITCODE) { throw &quot;保留并检查 $lab&quot; }
 <p><a href="#architecture">模块界限</a> · <a href="#architecture-ai">AI 复核</a> · <a href="#change">变更与回退卡</a> · <a href="tools/Test-ModuleBoundaries.ps1">实际检查器</a></p>
 <h2 id="coupling--1">整改后复核</h2>
 <p>首轮审计范围截至 <code>e793b34</code>。下文保留当时的依赖、行号和复现条件，供后续对照。当前状态优先看本节和<a href="#architecture">模块界限</a>。</p>
+<p><a href="../CharacterBridge.slnx">开发解决方案</a>按客户端与服务端分组。当前 12 个生产程序集共编入 259 次源码，去重后 258 份，只有 <code>MotionMath.cs</code> 在两个程序集间复用。<code>Test-ModuleBoundaries.ps1</code> 把解决方案分组、MSBuild 实际编入项和产物引用一起核对。</p>
 <ul>
-<li><strong>Portrait</strong>　新资源在导出和绑定时核对合成能力、材质标签和实际 Pass。老资源仅在无声明、无标签时命中六条历史映射。参见<a href="../SDK/Unity/Assets/Runtime/PortraitContract.cs">合成契约</a>。该检查不能推断实机相机曝光或场景物件剔除。</li>
-<li><strong>画风</strong>　由各画风声明增量 Pass，公共墨线和角色阴影使用中性缺省。八种画风的 Toon、Portrait、场景开关、静止姿态、两种雨水路径编译通过。保留<a href="../SDK/Unity/Assets/Runtime/RendererCompatibility.cs">兼容入口</a>解释旧资源。冻结宿主仍独立维护。着色器编译通过不等于视觉验收。</li>
-<li><strong>角色插件</strong>　八个插件中伊冯直接引用公共 API，其余七个仍直接引用核心。原有 423 条接口记录保留，新增 16 条。验证了改动前与改动后各八个 DLL 的实际引用、新伊冯对核心的直接引用数为零。过期 API、重复扩展和跨滑块串值均有检查。旧插件仍需核心实现，未对外承诺任意第三方 DLL 的全部二进制兼容。</li>
+<li>
+<p><strong>Portrait</strong>　新资源在导出和绑定时核对合成能力、材质标签和实际 Pass。老资源仅在无声明、无标签时命中六条历史映射。参见<a href="../SDK/Unity/Assets/Runtime/PortraitContract.cs">合成契约</a>。该检查不能推断实机相机曝光或场景物件剔除。</p>
+</li>
+<li>
+<p><strong>画风</strong>　由各画风声明增量 Pass，公共墨线和角色阴影使用中性缺省。八种画风的 Toon、Portrait、场景开关、静止姿态、两种雨水路径编译通过。保留<a href="../SDK/Unity/Assets/Runtime/RendererCompatibility.cs">兼容入口</a>解释旧资源。冻结宿主仍独立维护。着色器编译通过不等于视觉验收。</p>
+</li>
+<li>
+<p><strong>角色插件</strong>　八个插件中伊冯直接引用公共 API，其余七个仍直接引用核心。原有 423 条接口记录保留，新增 16 条。验证了改动前与改动后各八个 DLL 的实际引用、新伊冯对核心的直接引用数为零。过期 API、重复扩展和跨滑块串值均有检查。旧插件仍需核心实现，未对外承诺任意第三方 DLL 的全部二进制兼容。</p>
+</li>
+<li>
+<p><strong>安装与动作</strong>　Core、API、八个本地扩展、可选 Dance 均在一个客户端根目录下。服务端的角色目录和动作目录分别登记，新增动作不需要新增程序集。隔离启动 SPT 5.0 时，八个角色与五份按原字节迁移的库、两份新单项模块同时注册，启动后逐一核对资源键、路径和长度。独立的 SPT 回调和客户端清单测试核对 CRC、重复与错误隔离。两名试点角色的 Unity 测试覆盖同名同号、收藏、移除和恢复。仍需在实机核对递归插件加载、旧布局升级、轮盘和设备效果。</p>
+</li>
+<li>
+<p><strong>插件发现</strong>　<a href="../SDK/Tests/IL2CPP/InstallDiscovery.cs">离线加载器检查</a>使用目标安装的 BepInEx 扫描合包内真实的多层 DLL 路径。核心、加 Dance、加八个扩展、两项全加分别发现 2、3、10、11 个入口，含旧版兼容标记。API 不作为插件出现。测试不执行插件的 <code>Load</code>，也不模拟用户已有的其他插件。</p>
+</li>
 </ul>
 <p><a href="../SDK/Tools/Test-RoleContract.ps1">签名检查</a>在核心构建时比较<a href="../SDK/Tools/RoleContract.abi">基线</a>，覆盖公共 API、旧扩展入口和原有八个插件使用的 23 种核心类型。新增也需明确审查。<code>-WithRoles</code> 另对实际编译的插件执行<a href="../SDK/Tools/TestExtensionAbi.ps1">引用检查</a>。可传 <code>-Assembly</code>、<code>-ApiAssembly</code>、<code>-ExtensionFile</code> 指定要比较的成对核心与插件数组。不指定扩展路径时扫描安装目录，<code>-VerifyInstalledApi</code> 才改用已安装 API。引用检查不执行 DLL。实际注册、工坊配置读写和卸载由生命周期测试承担。</p>
 <h2 id="coupling--2">原始审计记录</h2>
@@ -1545,7 +1592,7 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 <p>在同机位让两人同时存在，再交替加载、关掉扩展、恢复旧配方。保留原图、变更图、编译日志、依赖清单与未验证项。游戏内验证另见<a href="#qa">验收矩阵</a>。历史资料中 <code>NewShaderModule.ps1</code> 对应 Foundation 本地模板方案，不能代替 Gen2 的画风登记和依赖隔离。</p>
 </article>
 <article data-group="human" id="runtime" tabindex="-1" aria-label="客户端与服务端"><div class="chapter"><span>开发者　/　09</span><a href="runtime/README.md">Markdown 源文件 ↗</a></div>
-<h1>客户端与服务端维护手册</h1><nav class="outline" aria-label="本章小节"><a href="#runtime--1">一次角色显示经过哪些步骤</a><a href="#runtime--3">操作与实际生效点</a><a href="#runtime--5">可拆卸组件与开发中功能</a></nav>
+<h1>客户端与服务端维护手册</h1><nav class="outline" aria-label="本章小节"><a href="#runtime--1">一次角色显示经过哪些步骤</a><a href="#runtime--3">操作与实际生效点</a><a href="#runtime--6">可拆卸组件与开发中功能</a></nav>
 <p><a href="#home">交接首页</a> · <a href="#runtime-ai">AI 排查单</a> · <a href="#architecture">模块界限</a> · <a href="#qa">构建和交付</a></p>
 <h2 id="runtime--1">一次角色显示经过哪些步骤</h2>
 <ol>
@@ -1612,7 +1659,9 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 </tbody>
 </table></div>
 <p><a href="../WORKSHOP-4.1.md">4.1 工坊基线</a> 与 <code>TestWorkshopIndex.ps1</code> 以先行角色配置为样本，核对 424 个历史键。计数不表示 424 项都在当前检出中独立可用。每一项要有 <strong>声明、显示条件、持久化、读取转换、运行时消费、关闭恢复</strong> 六处证据。旧键可能被合并或改名。只有配置文件行、翻译字符串或控件截图不足以验收。</p>
-<h3 id="runtime--4">排查动作、镜头和装备</h3>
+<h3 id="runtime--4">新装的舞在仓库里找不到</h3>
+<p>从<a href="../SDK/Docs/Dance.md">单动作手册</a>核对文件名和版本。沿 <code>Action bundles registered</code>、<code>Verified</code>、<code>Action library ready</code>、<code>Wheel catalog</code> 依次找首次缺失的一步。注册数按资源库计，仓库按当前角色能播放的动作计。原生角色、含专属待机的角色可以有不同结果。轮盘已分配的快捷槽与整个仓库也要分开检查。重新部署需退出两端，不能把扫描间隔当成安全热替换承诺。</p>
+<h3 id="runtime--5">排查动作、镜头和装备</h3>
 <ul>
 <li><strong>检视时枪浮空。</strong> 对照原生腕、武器根、展示腕和枪的实际可见节点。原腕不动先查姿态提供者和回调命中，原腕动而展示腕不动查拷贝时机和晚写入，腕都动而道具不跟查挂点、尺度、归属与恢复。菜单、战局加载和真实玩家路径分别留证。IL2CPP 方法可能被内联或共享。找到 MenuPlayerPoser 的代理符号不能证明补丁实际执行。</li>
 <li><strong>手指比例异常。</strong> 先查 <code>KIT HOST PASS</code> 和 <code>PMX_Rest</code>、<code>CBH1</code>，再查首三人称的静止姿态、前臂扭转、双手 IK、缩放次数与相机晚写。不同枪、空手和换弹测到极限。按原始骨长解释残差，避免靠手掌倍率掩盖。</li>
@@ -1621,7 +1670,7 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 <li><strong>跳舞原地踏步。</strong> 核对动作本身的根或骨盆位移、被导出器消掉的水平曲线、Travel 补充数据与动作身份，再查展示位移和退出还原。视觉动作位移与真实玩家移动要分别记录。</li>
 <li><strong>头像亮、近景黑或等待后恢复。</strong> 回到实际相机与就绪时间线。账号、总览、自定义、成就、PMC 与加载界面的对象可能不同。先查是实时视图、静态卡片还是原生回退，再对照同一角色第一次提交。不能假设原版主菜单必有角色视图。</li>
 </ul>
-<h2 id="runtime--5">可拆卸组件与开发中功能</h2>
+<h2 id="runtime--6">可拆卸组件与开发中功能</h2>
 <ul>
 <li>SDK 的 <a href="../SDK/API/">公共 API</a> 提供 Foundation 订阅、环境、动作响应和 Workshop 等扩展面。需要通用输入先查已有契约。局限于一个角色的装备和运动仍交给 RolePacks。本地配置、动作轮盘和服务端档案应分别备份。</li>
 <li><a href="../SDK/Client/Compatibility/README.md">Compatibility</a> 负责外部适配。Freecam 的已知版本识别与原生 V 镜头分开。Menu Overhaul、LiveGearPreview、WTT 在有目标版本时分别复核。Fika 或 DanceFika 的旧工程目录不能证明 5.0 可用。<code>BuildClient.ps1</code> 当前会拒绝显式 Fika 依赖。</li>
@@ -1629,7 +1678,7 @@ Select-String -LiteralPath &quot;$sdk/paper.log&quot; -Pattern '^ISOLATION|^CB2 
 </ul>
 </article>
 <article data-group="human" id="qa" tabindex="-1" aria-label="验收与交付"><div class="chapter"><span>开发者　/　10</span><a href="qa/README.md">Markdown 源文件 ↗</a></div>
-<h1>验收、交付与回退</h1><nav class="outline" aria-label="本章小节"><a href="#qa--1">先确定这轮要证明什么</a><a href="#qa--2">选取最小的离线检查</a><a href="#qa--7">在游戏里复现一次，而非每改一行就重启</a><a href="#qa--8">发包与回退</a></nav>
+<h1>验收、交付与回退</h1><nav class="outline" aria-label="本章小节"><a href="#qa--1">先确定这轮要证明什么</a><a href="#qa--2">选取最小的离线检查</a><a href="#qa--7">在游戏里复现一次，而非每改一行就重启</a><a href="#qa--8">单动作与混合安装的验收</a><a href="#qa--9">检查合包的实际插件目录</a><a href="#qa--10">0.9.0 发布判断</a><a href="#qa--11">发包与回退</a></nav>
 <p><a href="#home">交接首页</a> · <a href="#qa-ai">AI 验收单</a> · <a href="../VERIFY.md">现有测试细节</a> · <a href="../RolePacks/Migration5/README.md">整批重建记录</a></p>
 <h2 id="qa--1">先确定这轮要证明什么</h2>
 <p>举例，换了一张眼影遮罩，先交同角色、同镜头的开关对照和打包回读。改了所有游戏共用的受光输入，则需要跨画风、世界相机、不同设备和老包回退。把受影响的路径写成检查项，缺少条件就标明，避免用别处的绿灯填空。</p>
@@ -1735,6 +1784,10 @@ node docs/tools/test_reader.cjs
 <td>完整构建和离线交互，再按下方选择实机镜头。<code>TestClientStartup.ps1</code> 等阶段脚本的旧标志仅覆盖相应阶段</td>
 </tr>
 <tr>
+<td>独立动作</td>
+<td><code>./SDK/Tools/TestActionAuthoring.ps1 -VerifyServer</code> 生成中性轨道，检查单项、批量、配套表情、回读、ZIP、SPT 回调与客户端清单。可加 <code>-Count 254</code>。从 Blender 开始的测试见<a href="../SDK/Tools/UEAnim/README.md">制作器自检</a>。可另用 <code>./SDK/Tools/TestActionModules.ps1 -Bundles $files</code> 检查实际资源</td>
+</tr>
+<tr>
 <td>插件与接口</td>
 <td>核对实际引用、已装程序集版本，分别测试扩展存在、缺席与卸载。<code>ABI scanned 0</code> 时没有测到角色 DLL</td>
 </tr>
@@ -1815,7 +1868,48 @@ $fixture = $null
 </tbody>
 </table></div>
 <p>性能要记录构建类型、分辨率、天气、同屏人数、冷启动与预热、帧时间分布、分配和释放。拆开渲染提交、骨架、物理和资源等待。相同条件比较，注明使用的样本和观测工具。参见<a href="../PERFORMANCE-5.0.md">现有性能记录</a>。</p>
-<h2 id="qa--8">发包与回退</h2>
+<h2 id="qa--8">单动作与混合安装的验收</h2>
+<p><code>$archives</code> 应指向有校验表的角色 ZIP 目录，<code>$modules</code> 指向所选动作目录。以下命令在独立副本启动监听本机的测试服，由探针在启动验证后正常停止，不应指向活动安装的用户数据目录。</p>
+<pre><code class="language-powershell">$files = @(Get-ChildItem -LiteralPath $modules -File -Filter '*.bundle' | ForEach-Object FullName)
+./SDK/TestRegistration.ps1 -Archives $archives -Role Perlica,Daniya -ActionBundles $files -KeepTest
+</code></pre>
+<p>核对每个角色的 6 个外观、2 份报价和每个 <code>[CB.TestOnly] action … verified</code>，最后应有 <code>SPT HOST PASS</code> 与正常退出。仅此结果不能证明轮盘出现或客户端画面正常。单机手测时，用原组合先保存旧轮盘，再做 0 → 1 → 2 → 1 → 2 的安装、移除、恢复。每步重启两端，分别核对共享动作、私有待机、收藏、空位、编号冲突和已分配的槽。最后撤下 Dance，确认核心可用且按键、相机和道具都已恢复。</p>
+<h2 id="qa--9">检查合包的实际插件目录</h2>
+<p><code>./Build.ps1 -WithRoles -WithDance -Unified</code> 会对 <code>Install/</code> 里的成品执行 <a href="../SDK/Tests/IL2CPP/InstallDiscovery.cs">BepInEx 发现测试</a>，只把 DLL 展开到独立临时目录。<code>DISCOVERY PASS</code> 要求入口标识、路径、进程过滤和依赖正确。完整组合预期 11 个插件入口，含兼容标记。核心单独构建应为 2 个。保留 <code>PACKAGE PASS</code>、<code>DISCOVERY PASS</code> 和同一轮 <code>SHA256.txt</code>。实机另核对启动、旧插件重复、角色目录及动作资源解析，不能把发现结果当作已执行或可游玩。</p>
+<h2 id="qa--10">0.9.0 发布判断</h2>
+<div class="table" role="region" aria-label="可横向滚动的表格" tabindex="0"><table>
+<thead>
+<tr>
+<th>对象</th>
+<th>当前可以做什么</th>
+<th>进入下一阶段前的证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SDK 作者工具</td>
+<td>小范围 Alpha 试制，分开验证模型、画风与单支动作</td>
+<td>由另一名作者在干净检出从有权使用的原件开始，完成建模输入、配方、材质、动作、独立回读、更新及回退。验证无私有路径、完整授权和失败提示</td>
+</tr>
+<tr>
+<td>单机客户端与共享服务端</td>
+<td>内部 Alpha 候选。可审核源码和隔离安装包</td>
+<td>同一批 DLL 在干净 5.0 实机完成全新安装、旧目录升级、无扩展启动、两名角色换装、重登、正常离场与撤回。覆盖冷加载、检视和双骨架，检查藏身处反向剔除、第三人称与舞蹈的受光差别</td>
+</tr>
+<tr>
+<td>公开 Beta</td>
+<td>先收集上述实机证据，声明测试范围和已知问题</td>
+<td>交叉复核天气、夜视、热成像、语音、工坊写入、同屏性能、动作增删和异常恢复。对可能损坏档案、卡住角色、覆盖其他模组或出现持续严重画面问题的情况先修复并回归</td>
+</tr>
+<tr>
+<td>正式版 1.0.0</td>
+<td>待 Beta 稳定后决定</td>
+<td>固定接口和升级约定，明确仍依赖核心的七个扩展的兼容策略。复查所有交付角色、跨画风、旧档和长时间切图。公布可复现构建、校验、许可、迁移、回退及支持范围，核销阻断问题</td>
+</tr>
+</tbody>
+</table></div>
+<p>第三方模组和 Fika 本轮不列入单机支持。仓库源码公开、提供内部试用包、创建公开二进制发行版是独立操作。</p>
+<h2 id="qa--11">发包与回退</h2>
 <ul>
 <li><strong>按用途交付</strong>。使用者需要匹配的核心、API、服务端与所选角色，Dance 和动作资源另核。作者拿到的是带输入、工具与说明的工程。恢复工程、源码仓库和成品 ZIP 的输入能力不同。不要承诺公开仓库能独立重建受限原模。</li>
 <li><strong>署名与授权</strong>。按 <a href="../LICENSE">LICENSE</a>、<a href="../THIRD_PARTY.md">第三方声明</a>、<a href="../SDK/CharacterBridge-Licenses/THIRD_PARTY_NOTICES.md">SDK 随附声明</a>、<a href="../RolePacks/LICENSE.md">角色扩展说明</a> 核对每件输入。对模型、表情、贴图、配音、动作、音频和派生资料分别留来源与许可。无法确认分发范围的项目保留在本机，单列缺口。</li>
@@ -2738,6 +2832,7 @@ $fixture = $null
 <article data-group="ai" id="architecture-ai" tabindex="-1" aria-label="改动与评审"><div class="chapter"><span>AI 执行　/　02</span><a href="architecture/AI.md">Markdown 源文件 ↗</a></div>
 <h1>评审与改动路由</h1><nav class="outline" aria-label="本章小节"><a href="#architecture-ai--1">需要真实的模块审计时</a><a href="#architecture-ai--2">定位一个请求</a><a href="#architecture-ai--3">合并前的边界复核</a></nav>
 <p><a href="#architecture">模块界限</a> · <a href="#ai">上级执行书</a> · <a href="#runtime-ai">工坊与运行时</a> · <a href="#qa-ai">验收</a></p>
+<p><a href="../CharacterBridge.slnx">解决方案</a>按两端组织生产项目。新增扩展时保持 <code>RoleExtensions.txt</code>、<code>RolePacks/&lt;ID&gt;/Role.csproj</code> 和 <code>/Client/Roles/&lt;ID&gt;/</code> 分组一致，避免从界面分组推断运行时依赖。托管编译省略打包资源，交付走 <code>Build.ps1</code>。</p>
 <h2 id="architecture-ai--1">需要真实的模块审计时</h2>
 <ol>
 <li>记录提交和改动范围，区分旧版、Unity 编辑器、生产 DLL、测试与打包输入。先读<a href="#coupling">上一次耦合审计</a>再核实当前值。</li>
@@ -3011,6 +3106,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 <h1>客户端与服务端排查执行书</h1>
 <p><a href="#runtime">机制和症状</a> · <a href="#architecture-ai">改动边界</a> · <a href="#qa-ai">交付证据</a></p>
 <p>查路径先看<a href="#architecture">安装树</a>。扩展、Dance 与卡片分别归客户端核心目录下的 <code>Roles</code>、<code>Dance</code>、<code>Portraits</code>。加载器递归扫描，双份 GUID 先查新旧目录并存。旧角色 ZIP 只能用 <code>-DataOnly</code> 读取数据和卡片，不把旧 DLL 导入安装或标记为通过发行校验。角色导出使用专用 Unity 副本，验证导出后 <code>-SkipUnity</code> 仍可复用同一份输入。</p>
+<p><strong>动作变更</strong>　先读<a href="../SDK/Docs/Dance.md">制作与迁移</a>。检查 <code>New-ActionPack</code> 输出、<code>ActionRegistration</code>、<code>RoleDiscovery</code>、<code>Library.CheckModule</code>、<code>Library.Merge</code> 和 <code>WheelState</code>。用空目录、两包同首选编号、移除、恢复与错误包并存做对照。仓库显示兼容项，不能占用玩家已有的槽位。不要用文件名猜角色，服务端不能下发执行代码。旧库保持原命名与字节，不把多项库直接改成单项名。</p>
 <ol>
 <li><strong>确定对象</strong>。记录本次请求属于纯调查、代码修改、构建、离线注册、安装或实机中的哪些。核对 <code>git rev-parse HEAD</code>、工作树、SDK 版本、已安装 DLL 与新日志时间。未授权部署不覆盖游戏。按本项目约定，进战局由玩家手动执行。</li>
 <li><strong>确定编译路径</strong>。读 <code>SDK/Client/CharacterBridge.csproj</code>、<code>Il2Cpp.props</code>、<code>RuntimeItems.props</code>、<code>Client/IL2CPP/BridgePlugin.cs</code>。找到真实注册点、回调、对象、入口和恢复。不要默认复用旧 Mono 补丁，别把 interop 包装方法的实现当原生逻辑。无法解析的 ICall 要记录具体签名和替代能力，不能在每帧反复抛异常。</li>
@@ -3064,7 +3160,7 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 </ol>
 </article>
 <article data-group="ai" id="qa-ai" tabindex="-1" aria-label="验收与交付"><div class="chapter"><span>AI 执行　/　06</span><a href="qa/AI.md">Markdown 源文件 ↗</a></div>
-<h1>AI 验收与交付执行书</h1><nav class="outline" aria-label="本章小节"><a href="#qa-ai--1">按顺序取证</a><a href="#qa-ai--2">可粘贴的交付记录</a></nav>
+<h1>AI 验收与交付执行书</h1><nav class="outline" aria-label="本章小节"><a href="#qa-ai--1">按顺序取证</a><a href="#qa-ai--2">单项动作与发布分级</a><a href="#qa-ai--3">可粘贴的交付记录</a></nav>
 <p>对每个扩展单独记录构建修订、DLL 文件摘要、版本、严格 ZIP 验收与隔离注册结果。两次构建即使版本相同也可能有不同实现。先读<a href="#coupling">实物差异与卡片测试</a>。缺少可信配套 DLL 时只报告数据层结果，不放宽发布校验。</p>
 <p><a href="#qa">测试与回退手册</a> · <a href="#architecture">模块界限</a> · <a href="#options">角色制作卡</a> · <a href="#ai">接手总表</a></p>
 <h2 id="qa-ai--1">按顺序取证</h2>
@@ -3076,7 +3172,10 @@ python -B -X utf8 docs/tools/inspect_options.py --proof &quot;$env:CB_ROLE_PROOF
 <li>运行时结果只绑定到对应进程和已装摘要。区分日志证明的事件与画面证明的表现。用户手动进战局时只读日志和用户观察。离线能做的先合并做完，再列最少的待测镜头。</li>
 <li>变更版本、发布清单、部署或推送需要与授权一致。回退要考虑档案中已引用的角色。交付受限时可只交接源码、制作步骤和合成示例。不得为过测试覆盖历史凭据。</li>
 </ol>
-<h2 id="qa-ai--2">可粘贴的交付记录</h2>
+<h2 id="qa-ai--2">单项动作与发布分级</h2>
+<p><code>-Unified</code> 应同时记录成品比对和 <code>DISCOVERY PASS</code>。加载器检查在临时目录读取 DLL 元数据，未启动游戏。核对干净安装与旧布局升级的两份实机证据时，确认加载地址、文件摘要、插件标识和数量与构建一致。</p>
+<p>单项构建先跑 <code>TestActionAuthoring.ps1 -VerifyServer</code>，有角色包的副本再用 <code>TestRegistration.ps1 -ActionBundles</code> 验启动后逐键登记。核对同名同号、下架空位、还原、私有待机和卸载。记录资源库数和可播放条目数。实机操作只在授权范围内进行。按<a href="#qa">分级表</a>分别判断作者工具、客户端和服务端。将本次证据、历史结果和未测项分开，不能从主线可见或构建通过直接推导可发 Beta 或正式版。</p>
+<h2 id="qa-ai--3">可粘贴的交付记录</h2>
 <pre><code class="language-text">范围 / 版本 / 源码提交 / 工作树差异
 待测组件、路径摘要与外部输入
 场景与动作 / 对照组 / 通过条件

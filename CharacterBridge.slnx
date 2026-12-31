@@ -1,0 +1,40 @@
+<Solution>
+  <Folder Name="/Client/">
+    <Project Path="SDK/API/CharacterBridge.API.csproj" />
+    <Project Path="SDK/Client/CharacterBridge.csproj" />
+    <Project Path="SDK/Dance/CharacterBridge.Dance.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/">
+    <File Path="SDK/Tools/RoleExtensions.txt" />
+    <File Path="RolePacks/Role.props" />
+  </Folder>
+  <Folder Name="/Client/Roles/Appraiser/">
+    <Project Path="RolePacks/Appraiser/Role.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/Daniya/">
+    <Project Path="RolePacks/Daniya/Role.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/Evelyn/">
+    <Project Path="RolePacks/Evelyn/Role.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/Lacrimosa/">
+    <Project Path="RolePacks/Lacrimosa/Role.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/Lumine/">
+    <Project Path="RolePacks/Lumine/Role.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/Luxier/">
+    <Project Path="RolePacks/Luxier/Role.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/Perlica/">
+    <Project Path="RolePacks/Perlica/Role.csproj" />
+  </Folder>
+  <Folder Name="/Client/Roles/Yvonne/">
+    <Project Path="RolePacks/Yvonne/Role.csproj" />
+  </Folder>
+  <Folder Name="/Server/">
+    <Project Path="SDK/SharedServer/CharacterBridge.Server.csproj" />
+    <File Path="SDK/Tools/New-ActionPack.ps1" />
+    <File Path="SDK/Docs/Dance.md" />
+  </Folder>
+</Solution>

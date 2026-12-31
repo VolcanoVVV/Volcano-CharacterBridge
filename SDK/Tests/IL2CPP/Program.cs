@@ -26,6 +26,16 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
     }
     return null;
 };
+if (args.Length == 5 && args[1] == "--install-manifest")
+{
+    InstallDiscovery.Verify(root, Path.GetFullPath(args[2]), int.Parse(args[3]), bool.Parse(args[4]));
+    return;
+}
+if (args.Length == 4 && args[1] == "--action-manifest")
+{
+    DanceTests.Manifest(Path.GetFullPath(args[2]), Path.GetFullPath(args[3]));
+    return;
+}
 if (args.Length == 3 && args[1] == "--dance")
 {
     DanceTests.Run(Path.Combine(root, "BepInEx", "core"), Path.GetFullPath(args[2]));

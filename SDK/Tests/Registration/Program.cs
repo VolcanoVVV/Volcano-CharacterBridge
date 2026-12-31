@@ -28,7 +28,10 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
     string path = Path.Combine(name.Name == "CharacterBridge.Server" ? mod : runtime, name.Name + ".dll");
     return File.Exists(path) ? context.LoadFromAssemblyPath(path) : null;
 };
-await CheckRegistration.Run(runtime, mod, args[2..]);
+if (args.Length == 3 && args[2] == "--actions")
+    await ActionRegistrationTests.Run(mod);
+else
+    await CheckRegistration.Run(runtime, mod, args[2..]);
 
 static class CheckRegistration
 {

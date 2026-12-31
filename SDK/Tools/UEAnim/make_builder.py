@@ -1,27 +1,49 @@
-from pathlib import Path
-import zipfile
+"""Build an offline Unity 6 action authoring tool from the SDK receipt only."""
+from pathlib import Path, PurePosixPath
+import hashlib
 import sys
-root=next(p for p in Path(__file__).resolve().parents if (p/'Tools/New-ActionPack.ps1').exists())
-dest=Path(__file__).resolve().parent / 'Builder.zip'
-unity=root/'Unity'
-sdk=root/'AuthorKit/Source' if (root/'AuthorKit/Source').is_dir() else root
-sys.path.insert(0,str(sdk/'Tools'))
+import zipfile
+
+root = Path(__file__).resolve().parents[2]
+dest = Path(__file__).resolve().parent / 'Builder.zip'
+sys.path.insert(0, str(root / 'Tools'))
 import cb_licenses
-notices=cb_licenses.entries()
-def read(p):
- return p.read_text(encoding="utf-8-sig")
-temp=dest.with_suffix('.zip.partial')
-with zipfile.ZipFile(temp,'w',zipfile.ZIP_DEFLATED) as z:
- for name,data in notices.items(): z.writestr(name,data)
- z.write(sdk/'Tools/CBLicenses.ps1','Tools/CBLicenses.ps1')
- for path in ('Packages/manifest.json','Packages/packages-lock.json','ProjectSettings/ProjectVersion.txt'):
-  z.write(unity/path,'Unity/'+path)
- for p in (unity/'Assets').rglob('*'):
-  if not p.is_file() or p.suffix!='.cs' and not p.name.endswith('LICENSE.txt'): continue
-  if not set(p.relative_to(unity).parts).isdisjoint({'Output','Recipes','Sources'}): continue
-  z.write(p,p.relative_to(root).as_posix())
- ps=read(root/'Tools/New-ActionPack.ps1').replace("[guid]::NewGuid().ToString('N')","[guid]::NewGuid().ToString('N').Substring(0,10)")
- z.writestr('Tools/New-ActionPack.ps1',ps.encode('utf-8-sig'))
+
+tools = {'Tools/' + name for name in
+         ('CBLicenses.ps1', 'New-ActionPack.ps1', 'Unity6Checks.ps1', 'WorkspaceCleanup.ps1')}
+inputs = {}
+for row in (root / 'SHA256SUMS.txt').read_text(encoding='utf-8-sig').splitlines():
+    name = row[66:]
+    if name not in tools and not name.startswith(('Unity/Assets/', 'Unity/Packages/',
+                                                  'Unity/ProjectSettings/', 'Unity/ShaderSources/')):
+        continue
+    path = root / PurePosixPath(name)
+    if ('\\' in name or ':' in name or '..' in PurePosixPath(name).parts or
+            path.resolve() != path.absolute() or not path.resolve().is_relative_to(root) or
+            name in inputs or any(s in ('Output', 'Recipes', 'Sources') for s in PurePosixPath(name).parts)):
+        raise ValueError('Unsafe or duplicate builder input ' + name)
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != row[:64] and b'\0' not in data:
+        data = data.replace(b'\r\n', b'\n')
+    if hashlib.sha256(data).hexdigest() != row[:64]:
+        raise ValueError('Changed SDK input ' + name)
+    inputs[name] = data
+
+if not tools.issubset(inputs) or 'Unity/Assets/Editor/ActionBookBuilder.cs' not in inputs:
+    raise ValueError('Missing standalone builder inputs')
+receipt = ''.join(f'{hashlib.sha256(data).hexdigest()}  {name}\n' for name, data in sorted(inputs.items()))
+temp = dest.with_suffix('.zip.partial')
+# The desktop tool locates its cache by the archive digest. Stable metadata
+# keeps a rebuild of unchanged sources from creating a second Unity cache.
+payload = {**cb_licenses.entries(), **inputs, 'SHA256SUMS.txt': receipt.encode('utf-8')}
+with zipfile.ZipFile(temp, 'x') as z:
+    for name, data in sorted(payload.items()):
+        entry = zipfile.ZipInfo(name)
+        entry.create_system = 0
+        z.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
 cb_licenses.verify(temp)
+with zipfile.ZipFile(temp) as z:
+    if z.testzip():
+        raise ValueError('Builder archive is damaged')
 temp.replace(dest)
-print(dest,dest.stat().st_size)
+print(dest, dest.stat().st_size)

@@ -6,54 +6,107 @@ using UnityEditor;
 using UnityEngine;
 using CharacterBridge;
 
-// Standalone build. Only Emotes.json, motion streams and explicitly bound audio
-// are needed. No character prefab, server template, scene or model recipe is loaded.
+// One Unity build can compile many independent modules. Every module owns its
+// catalog, body, optional matching face, and any explicitly bound audio.
 public static class ActionBookBuilder {
+ // Fresh staging projects otherwise generate random GUIDs, so rebuilding a
+ // single unchanged module would invalidate SPT's content-addressed cache.
+ static void Stamp(string path){
+  string meta=path+".meta";
+  if(File.Exists(meta))return; // Never replace an existing project's identity.
+  using var digest=System.Security.Cryptography.SHA256.Create();
+  var bytes=digest.ComputeHash(System.Text.Encoding.UTF8.GetBytes("CharacterBridge/Action/1/"+path));
+  string guid=BitConverter.ToString(bytes,0,16).Replace("-","").ToLowerInvariant();
+  File.WriteAllText(meta,"fileFormatVersion: 2\nguid: "+guid+"\n");
+ }
+ static string Arg(string key,string fallback){
+  var args=Environment.GetCommandLineArgs();
+  int index=Array.IndexOf(args,key);
+  return index<0?fallback:args[index+1];
+ }
  public static void Run(){
-  string id=Environment.GetEnvironmentVariable("CB_BOOK");
-  if(!System.Text.RegularExpressions.Regex.IsMatch(id??"","^[a-z0-9][a-z0-9_-]{0,47}$"))throw new Exception("Invalid pack id");
-  string src="../ActionPacks/"+id+"/", folder="Assets/Output/Books/"+id, output="../Build/Books/"+id+"/";
-  string catalog=folder+"/Emotes.json";
-  Directory.CreateDirectory(folder);Directory.CreateDirectory(output);
-  File.Copy(src+"Emotes.json",catalog,true);
-  var meta=JsonUtility.FromJson<Library>(File.ReadAllText(catalog));
-  if(meta==null||meta.items==null||meta.items.Length==0||!System.Text.RegularExpressions.Regex.IsMatch(meta.profile??"","^(\\*|[a-zA-Z0-9]+)$"))throw new Exception("Expected profile and items");
-  var files=new List<string>{catalog};
-  int index=0;
-  foreach(string file in Directory.GetFiles(src,"*.motion").OrderBy(x=>x,StringComparer.Ordinal)){
-   string dest=folder+"/Motion"+index++ +".bytes";
-   File.Copy(file,dest,true);files.Add(dest);
+  string id=Arg("-cbPack",Environment.GetEnvironmentVariable("CB_BOOK"));
+  if(!System.Text.RegularExpressions.Regex.IsMatch(id??"",@"\A[a-z0-9][a-z0-9_-]{0,47}\z"))throw new InvalidDataException("Invalid pack id");
+  int only=int.Parse(Arg("-cbAction","0"),System.Globalization.CultureInfo.InvariantCulture);
+  string src=Arg("-cbSource","../ActionPacks/"+id);
+  string output=Arg("-cbOutput","../Build/Books/"+id+"/Modules");
+  var meta=JsonUtility.FromJson<Library>(File.ReadAllText(Path.Combine(src,"Emotes.json")));
+  if(meta?.items==null||meta.items.Length<1||meta.items.Length>254||
+     !System.Text.RegularExpressions.Regex.IsMatch(meta.profile??"",@"\A(\*|[a-zA-Z][a-zA-Z0-9]{1,29})\z"))
+   throw new InvalidDataException("Expected a role ID or * and 1 to 254 items");
+  var ids=new HashSet<int>();
+  var clips=new HashSet<string>(StringComparer.Ordinal);
+  foreach(var item in meta.items){
+   if(item==null||item.id<1||item.id>254||!ids.Add(item.id)||string.IsNullOrWhiteSpace(item.clip)||
+     !clips.Add(item.clip)||string.IsNullOrWhiteSpace(item.name))throw new InvalidDataException("Invalid or repeated action "+item?.id);
   }
-  if(index==0)throw new Exception("No .motion data");
+  if(only!=0&&!ids.Contains(only))throw new InvalidDataException("Unknown action "+only);
+  var selected=meta.items.Where(x=>only==0||x.id==only).OrderBy(x=>x.id).ToArray();
+  var tracks=new Dictionary<string,byte[]>(StringComparer.Ordinal);
+  foreach(string file in Directory.GetFiles(src,"*.motion").OrderBy(x=>x,StringComparer.Ordinal))
+   ClipData.Separate(File.ReadAllBytes(file),tracks);
+  Directory.CreateDirectory(output);
+  var builds=new List<AssetBundleBuild>();
+  var inputs=new List<List<string>>();
+  foreach(var item in selected){
+   if(item.props!=null&&item.props.Length>0)throw new InvalidDataException("Use the prop-aware role exporter for "+item.clip);
+   if(!tracks.TryGetValue(item.clip,out var track))throw new InvalidDataException("Missing track "+item.clip);
+   string slug=id+"-"+item.id.ToString("D3",System.Globalization.CultureInfo.InvariantCulture);
+   string folder="Assets/Output/Books/"+slug,name="dance-"+slug+".bundle";
+   Directory.CreateDirectory(folder);
+   string catalog=folder+"/Emotes.json";
+   var book=new Library{profile=meta.profile,items=new[]{item}};
+   book.CheckModule("characterbridge/actions/"+name);
+   File.WriteAllText(catalog,JsonUtility.ToJson(book,true));
+   var files=new List<string>{catalog,folder+"/Motion.bytes"};
+   File.WriteAllBytes(files[1],track);
+   if(tracks.TryGetValue(item.clip+"_Face",out var face)){
+    files.Add(folder+"/Face.bytes");File.WriteAllBytes(files[2],face);
+   }
+   foreach(var file in files)Stamp(file);
+   inputs.Add(files);
+   builds.Add(new AssetBundleBuild{assetBundleName=name});
+  }
   AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-  EmoteAudio.Include(src,folder,catalog,files,null);
-  var name="cb-actions-"+id+".bundle";
-  var build=new AssetBundleBuild{assetBundleName=name,assetNames=files.ToArray()};
-  var result=BuildPipeline.BuildAssetBundles(output,new[]{build},BuildAssetBundleOptions.StrictMode|BuildAssetBundleOptions.ChunkBasedCompression|BuildAssetBundleOptions.ForceRebuildAssetBundle,BuildTarget.StandaloneWindows64);
-  if(!result||result.GetAllDependencies(name).Length!=0)throw new Exception("Action pack dependencies");
-  var b=AssetBundle.LoadFromFile(Path.GetFullPath(output+name));
-  if(!b)throw new Exception("Action asset could not be loaded");
-  try{
-   var library=Library.Read(b);
-   if(b.LoadAllAssets<GameObject>().Length!=0)throw new Exception("Unexpected model");
-   foreach(var item in library.items)if(item.data.plan!=null)
-    Debug.Log("CB TIMING "+item.id+" "+item.data.plan);
-   Debug.Log("CB BOOK PASS "+id+" "+library.profile+" "+string.Join(", ",library.items.Select(x=>x.id+"="+x.clip)));
-  }finally{b.Unload(true);}
+  for(int i=0;i<inputs.Count;i++){
+   var files=inputs[i];var build=builds[i];
+   EmoteAudio.Include(src,Path.GetDirectoryName(files[0]).Replace('\\','/'),files[0],files,null,Stamp);
+   build.assetNames=files.ToArray();builds[i]=build;
+  }
+  var result=BuildPipeline.BuildAssetBundles(output,builds.ToArray(),BuildAssetBundleOptions.StrictMode|BuildAssetBundleOptions.ChunkBasedCompression|BuildAssetBundleOptions.ForceRebuildAssetBundle,BuildTarget.StandaloneWindows64);
+  if(!result||result.GetAllAssetBundles().Length!=builds.Count)throw new InvalidDataException("Action module build failed");
+  for(int i=0;i<builds.Count;i++){
+   var name=builds[i].assetBundleName;
+   if(result.GetAllDependencies(name).Length!=0)throw new InvalidDataException("External dependencies "+name);
+   var b=AssetBundle.LoadFromFile(Path.GetFullPath(Path.Combine(output,name)));
+   if(!b)throw new InvalidDataException("Cannot load "+name);
+   try{
+    var library=Library.Read(b);
+    library.CheckModule("characterbridge/actions/"+name);
+    var item=library.items.Single();
+    if(library.profile!=meta.profile||item.id!=selected[i].id||item.clip!=selected[i].clip||
+       b.LoadAllAssets<GameObject>().Length!=0)throw new InvalidDataException("Invalid isolated catalog "+name);
+    if(tracks.ContainsKey(item.clip+"_Face")&&item.data.shape.Length==0)
+     throw new InvalidDataException("Unusable face track "+item.clip);
+    var streams=b.LoadAllAssets<TextAsset>().ToDictionary(t=>t.name,t=>t.bytes);
+    bool withFace=tracks.TryGetValue(item.clip+"_Face",out var paired);
+    if(streams.Count!=(withFace?3:2)||!tracks[item.clip].SequenceEqual(streams["Motion"])||
+       (withFace&&!paired.SequenceEqual(streams["Face"])))
+     throw new InvalidDataException("Changed or unrelated track in "+name);
+    if(item.data.plan!=null)Debug.Log("CB TIMING "+item.id+" "+item.data.plan);
+    Debug.Log("CB MODULE PASS "+name+" "+library.profile+" "+item.id+"="+item.clip);
+   }finally{b.Unload(true);}
+  }
+  Debug.Log("CB BOOK PASS "+id+" "+builds.Count);
  }
  public static void Examples(){
   var sample=Path.GetFileNameWithoutExtension(Directory.GetFiles("../Profiles","*.json").Single());
-  var b=AssetBundle.LoadFromFile(Path.GetFullPath("../ServerStage/SPT_Runtime/user/mods/Volcano-"+sample+"/bundles/characterbridge/actions/"+sample.ToLowerInvariant()+".bundle"));
+  // SideBeat is retired and cannot be republished as a new action.
+  var previous=Environment.GetEnvironmentVariable("CB_BOOK");
   try{
-   var source=b.LoadAllAssets<TextAsset>().Single(t=>t.name=="ActionTracks");
-   var path="../ActionPacks/sidebeat/SideBeat.motion";
-   if(!File.Exists(path))File.WriteAllBytes(path,source.bytes);
-  }finally{b.Unload(true);}
-  foreach(var id in new[]{"sidebeat","lobby-idle"}){
-   Environment.SetEnvironmentVariable("CB_BOOK",id);
+   Environment.SetEnvironmentVariable("CB_BOOK","lobby-idle");
    Run();
-  }
-  Environment.SetEnvironmentVariable("CB_BOOK",null);
+  }finally{Environment.SetEnvironmentVariable("CB_BOOK",previous);}
   PackExporter.WriteZip(sample,"../Build/"+sample+"-ModelOnly.zip",true);
  }
 }

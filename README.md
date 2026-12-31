@@ -11,10 +11,13 @@ CharacterBridge 将 SPT 的原生动作映射到独立的角色展示骨架，�
 | 要做什么 | 入口 | 会改动什么 |
 |---|---|---|
 | 构建或检查框架 | [SDK](SDK/README.md) · [构建与验证](VERIFY.md) | 本地构建副本与开发包 |
+| 制作或增删一支舞 | [单动作安装与迁移](SDK/Docs/Dance.md) · [UEAnim 制作器](SDK/Tools/UEAnim/README.md) | 每个动作一个资源文件，按兼容性加入 N + R 仓库 |
 | 用 PMX 或自制模型做角色 | [角色制作](docs/roles/README.md) · [制作卡](docs/roles/制作卡.md) · [选配清单](docs/roles/AI.md) | 角色工作区、配方与数据 ZIP |
 | 新增画风或定位暗脸 | [画风指南](docs/shaders/README.md) · [运行时](docs/runtime/README.md) | 材质、画风或相机链路，按问题定位 |
 | 评审依赖与发布范围 | [耦合审计](docs/architecture/耦合审计.md) · [验收](docs/qa/README.md) | 检查编译项、程序集、资源与部署边界 |
 | 查迁移背景 | [5.0 移植计划](MIGRATION-5.0.md) · [资料索引](docs/reference/README.md) | 历史验证只适用于记录的版本 |
+
+开发时打开 [CharacterBridge.slnx](CharacterBridge.slnx)。`Client` 包含 Core、API、Dance 和 `Roles/<ID>`，`Server` 包含共享服务端和动作工具入口。解决方案可用于源码导航与托管编译。安装包还需要 Unity 资源和组件检查，请用下方脚本生成。
 
 ## 从源码构建
 
@@ -30,6 +33,12 @@ CharacterBridge 将 SPT 的原生动作映射到独立的角色展示骨架，�
 希望一次安装所选模块，可运行 `./Build.ps1 -WithRoles -WithDance -Unified`。原有分包保留，另在本次构建的 `Install/` 生成校验过的合包。`-Unified` 只合并所选组件，不收集本机模型、动作、账号或缓存。`-WithRoles` 在合包中放入登记的八个本地扩展和各自许可。只需要个别扩展时用相应的单角色包。通用许可在包根 `CharacterBridge-Licenses/` 单独保留。
 
 客户端统一装入 `BepInEx/plugins/CharacterBridge/`，服务端统一装入 `SPT_Runtime/user/mods/CharacterBridge.Server/`。从旧版升级前退出两端，先备份。旧的 `CharacterBridgeRoles` 与 `CharacterBridge.Dance` 目录应连同旧 DLL 移出插件扫描范围，不能让加载器同时发现两版。保留自备的位移数据、配置和原件。目录、回退和逐项核验见[模块界限](docs/architecture/界限.md)。
+
+## 添加一个动作
+
+安装一次共享服务端 2.1.0 和同版客户端 Core、API、Dance。关闭两端，将取得的单支动作 ZIP 解压到测试游戏根目录。服务端只增加 `SPT_Runtime/user/mods/CharacterBridge.Server/bundles/characterbridge/actions/dance-<标识>-<编号>.bundle`，许可随包保留。重启两端，按住 N 点 R 查看兼容动作。无需再创建一组顶层 CB-Actions 目录。下架前备份并移出该文件，其他作品可保留。
+
+作者有一份多动作源清单时，执行 `./SDK/Tools/New-ActionPack.ps1 -Pack studio -SourceDirectory $src -ActionId 11` 可独立重建第 11 号，省略 `-ActionId` 则每项各导出一个 ZIP。旧二进制库可整体迁入，逐项重建需要原始轨道。见[动作手册](SDK/Docs/Dance.md)。
 
 ## 使用与限制
 

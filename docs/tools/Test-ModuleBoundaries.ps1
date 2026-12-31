@@ -84,6 +84,20 @@ function Assert-SameSet([string]$Label, [string[]]$Expected, [string[]]$Actual) 
     if ($delta.Count) { throw "$Label expected [$($Expected -join ', ')] got [$($Actual -join ', ')]" }
 }
 
+# The IDE view is not a second project registry. A role must be present in
+# the extension list, on disk and in the correct side of the solution.
+[xml]$solution = Get-Content -LiteralPath "$root/CharacterBridge.slnx" -Raw
+$view = @($solution.SelectNodes('//Project') | ForEach-Object {
+    "$($_.ParentNode.GetAttribute('Name'))|$($_.GetAttribute('Path'))"
+})
+$expectedView = foreach ($name in $projects.Keys) {
+    $folder = if ($name -ceq 'CharacterBridge.Server') { '/Server/' }
+              elseif ($name.StartsWith('LocalRole.')) { "/Client/Roles/$($name.Substring(10))/" }
+              else { '/Client/' }
+    "$folder|$($projects[$name])"
+}
+Assert-SameSet 'IDE project folders' $expectedView $view
+
 function Test-AssemblyEdge([string]$Name, [string]$Dependency, [bool]$ApiOnly) {
     if ($Dependency -match '^(?:netstandard|mscorlib|System(?:\..+)?|Microsoft\.CSharp)$') { return }
     if ($Name -eq 'CharacterBridge.API') { throw "$Name cannot reference $Dependency" }

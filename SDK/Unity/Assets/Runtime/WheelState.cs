@@ -4,20 +4,48 @@ using UnityEngine;
 namespace CharacterBridge {
 // Slot -1 is a favorite. Different roles may use the same numeric idle ID.
 [Serializable] public sealed class IdlePin {
- public string role,clip;
+ public string role,clip,module;
  public int slot;
+ public bool Matches(Emote item)=>item!=null&&item.IsIdle&&item.clip==clip&&(item.module??"")==(module??"");
+}
+// Runtime IDs can move when independent libraries request the same slot.
+// Keep the actual action identity even when its file is temporarily absent.
+[Serializable] public sealed class ActionPin {
+ public string clip,module;
+ public uint signature;
+ public int slot;
+ public bool Matches(Emote item)=>item!=null&&signature==item.signature&&clip==item.clip&&(item.module??"")==(module??"");
+ public static ActionPin For(int slot,Emote item)=>new ActionPin{slot=slot,clip=item.clip,module=item.module,signature=item.signature};
+ public static bool CanPin(Emote item)=>item!=null&&!item.IsIdle&&item.signature!=0&&!string.IsNullOrEmpty(item.clip);
 }
 [Serializable] public sealed class WheelLayout {
  public List<IdlePin> idles=new List<IdlePin>();
+ public List<ActionPin> actions=new List<ActionPin>();
  public int page;
  public int[] favorites=Array.Empty<int>();
  public int[] slots=new int[64];
  public bool Valid=>page>=0&&page<8&&slots!=null&&slots.Length==64&&Array.TrueForAll(slots,n=>n>=0&&n<=254)&&
-  (idles==null||idles.TrueForAll(x=>x!=null&&x.slot>=-1&&x.slot<64&&!string.IsNullOrEmpty(x.clip)&&x.role!=null));
+  (idles==null||idles.TrueForAll(x=>x!=null&&x.slot>=-1&&x.slot<64&&!string.IsNullOrEmpty(x.clip)&&x.role!=null))&&ValidActions();
+ bool ValidActions(){
+  if(actions==null)return true;
+  ulong used=0;
+  foreach(var pin in actions){
+   if(pin==null||pin.slot< -1||pin.slot>=64||string.IsNullOrEmpty(pin.clip)||pin.signature==0)return false;
+   if(pin.slot<0)continue;
+   ulong mask=1UL<<pin.slot;
+   if((used&mask)!=0)return false;
+   used|=mask;
+  }
+  return true;
+ }
  public static WheelLayout Initial(Emote[] items){
   var layout=new WheelLayout();
   var shared=Array.FindAll(items,x=>!x.IsIdle);
-  for(int i=0;i<Math.Min(8,shared.Length);i++)layout.slots[shared.Length==2?i*2:i]=shared[i].id;
+  for(int i=0;i<Math.Min(8,shared.Length);i++){
+   int slot=shared.Length==2?i*2:i;
+   layout.slots[slot]=shared[i].id;
+   if(ActionPin.CanPin(shared[i]))layout.actions.Add(ActionPin.For(slot,shared[i]));
+  }
   return layout;
  }
 }
@@ -48,12 +76,12 @@ public sealed class WheelState {
  public int Page=>layout.page;
  readonly string role;
  readonly Emote[] overrides=new Emote[64];
+ readonly Emote[] resolved=new Emote[64];
+ readonly bool[] starred=new bool[255];
  public Emote Slot(int i){
   if(i<0)return null;
   int k=Page*8+i;
-  if(overrides[k]!=null)return overrides[k];
-  var shared=byId[layout.slots[k]];
-  return shared!=null&&shared.IsIdle?null:shared;
+  return overrides[k]??resolved[k];
  }
  public int AssignedSlot(int id){for(int i=0;i<8;i++)if(Slot(i)?.id==id)return i+1;return 0;}
  public WheelState(Emote[] catalog,WheelLayout layout):this(catalog,layout,""){}
@@ -62,22 +90,56 @@ public sealed class WheelState {
   foreach(var a in all)byId[a.id]=a;
   if(layout.favorites==null)layout.favorites=Array.Empty<int>();
   if(layout.idles==null)layout.idles=new List<IdlePin>();
+  ResolveActions();
   foreach(var pin in layout.idles)if(pin.role==role&&pin.slot>=0){
-   foreach(var a in catalog)if(a.IsIdle&&a.clip==pin.clip){overrides[pin.slot]=a;break;}
+   foreach(var a in catalog)if(pin.Matches(a)){overrides[pin.slot]=a;break;}
   }
   Refresh();
  }
+ void ResolveActions(){
+  if(layout.actions==null)layout.actions=new List<ActionPin>();
+  var shared=new Dictionary<(string,string,uint),Emote>();
+  foreach(var a in all)if(ActionPin.CanPin(a))shared.TryAdd((a.module??"",a.clip,a.signature),a);
+  ulong pinned=0;
+  foreach(var pin in layout.actions){
+   shared.TryGetValue((pin.module??"",pin.clip,pin.signature),out var found);
+   if(pin.slot<0){if(found!=null)starred[found.id]=true;continue;}
+   pinned|=1UL<<pin.slot;
+   resolved[pin.slot]=found;
+  }
+  // Migrate numeric-only slots and favorites when we can actually resolve
+  // them. Save through the ordinary per-account writer with its backup.
+  for(int slot=0;slot<64;slot++){
+   if((pinned&(1UL<<slot))!=0)continue;
+   var a=byId[layout.slots[slot]];
+   if(a==null||a.IsIdle)continue;
+   resolved[slot]=a;
+   if(ActionPin.CanPin(a)){layout.actions.Add(ActionPin.For(slot,a));dirty=true;}
+  }
+  if(layout.favorites.Length==0)return;
+  var pending=new List<int>();
+  foreach(int id in layout.favorites){
+   var a=id>0&&id<byId.Length?byId[id]:null;
+   if(!ActionPin.CanPin(a)){pending.Add(id);continue;}
+   if(!starred[id])layout.actions.Add(ActionPin.For(-1,a));
+   starred[id]=true;dirty=true;
+  }
+  layout.favorites=pending.ToArray();
+ }
  public bool Star(int id){
   var a=byId[id];
-  if(a==null||!a.IsIdle)return Array.IndexOf(layout.favorites,id)>=0;
-  foreach(var pin in layout.idles)if(pin.slot==-1&&pin.role==role&&pin.clip==a.clip)return true;
+  if(a==null||!a.IsIdle)return starred[id]||Array.IndexOf(layout.favorites,id)>=0;
+  foreach(var pin in layout.idles)if(pin.slot==-1&&pin.role==role&&pin.Matches(a))return true;
   return false;
  }
  void Favorite(int id){
   var a=byId[id];
   if(a.IsIdle){
-   if(layout.idles.RemoveAll(x=>x.slot==-1&&x.role==role&&x.clip==a.clip)==0)
-    layout.idles.Add(new IdlePin{role=role,clip=a.clip,slot=-1});
+   if(layout.idles.RemoveAll(x=>x.slot==-1&&x.role==role&&x.Matches(a))==0)
+    layout.idles.Add(new IdlePin{role=role,clip=a.clip,module=a.module,slot=-1});
+  }else if(ActionPin.CanPin(a)){
+   starred[id]=layout.actions.RemoveAll(x=>x.slot==-1&&x.Matches(a))==0;
+   if(starred[id])layout.actions.Add(ActionPin.For(-1,a));
   }else{
    var list=new List<int>(layout.favorites);if(!list.Remove(id))list.Add(id);
    layout.favorites=list.ToArray();
@@ -141,9 +203,14 @@ public sealed class WheelState {
   bool hadIdle=overrides[k]!=null;
   layout.idles.RemoveAll(x=>x.role==role&&x.slot==k);
   overrides[k]=a!=null&&a.IsIdle?a:null;
-  if(overrides[k]!=null)layout.idles.Add(new IdlePin{role=role,clip=a.clip,slot=k});
+  if(overrides[k]!=null)layout.idles.Add(new IdlePin{role=role,clip=a.clip,module=a.module,slot=k});
   // Removing a private idle reveals the shared action underneath it.
-  else if(id!=0||!hadIdle)layout.slots[k]=id;
+  else if(id!=0||!hadIdle){
+   layout.slots[k]=id;
+   resolved[k]=a;
+   layout.actions.RemoveAll(x=>x.slot==k);
+   if(ActionPin.CanPin(a))layout.actions.Add(ActionPin.For(k,a));
+  }
   dirty=true;assigned=hot;assignedTime=t;selected=0;
  }
  public void Point(Vector2 p,float t,bool click=false,bool held=false,bool release=false,bool clear=false){

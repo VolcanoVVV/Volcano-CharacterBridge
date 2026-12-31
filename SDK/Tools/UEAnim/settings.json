@@ -1,7 +1,6 @@
 {
   "blender": "D:/Blender 5.3/blender.exe",
-  "unity": "D:/Unity/2022.3.43f1/Editor/Unity.exe",
-  "game": "D:/Games/SPT416",
+  "unity": "D:/Unity/6000.5.7f1/Editor/Unity.exe",
   "model": "YourRig.blend",
   "profile": "YourRig.json"
 }

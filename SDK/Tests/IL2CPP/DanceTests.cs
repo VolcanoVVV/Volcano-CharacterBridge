@@ -91,6 +91,24 @@ internal static class DanceTests
         Console.WriteLine("PASS action manifest, CRC, changed file, cancellation and role separation");
     }
 
+    internal static void Manifest(string path, string fixture)
+    {
+        Check(File.Exists(Path.Combine(fixture, ".cb-fixture")) &&
+              !File.Exists(Path.Combine(fixture, "EscapeFromTarkov.exe")), "Not a fixture");
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        typeof(BepInEx.Paths).GetProperty("GameRootPath", flags).SetValue(null, fixture);
+        var library = AssemblyLoadContext.Default.LoadFromAssemblyPath(path).GetType("CharacterBridge.Library", true);
+        var accepts = library.GetMethod("IsKey").CreateDelegate<Func<string, bool>>();
+        var wire = File.ReadAllBytes(Path.Combine(fixture, "manifest.json"));
+        var items = System.Text.Json.JsonSerializer.Deserialize<BundleItem[]>(wire, BundleItem.SerializerOptions);
+        foreach (var item in items) BundleManager.Bundles[item.FileName] = item;
+        var found = RoleDiscovery.Scan(new(), default, accepts);
+        Check(found.Count == items.Length && found.Count >= 3 && found.All(pair =>
+              pair.Value.Ready && RoleDiscovery.StillCurrent(pair.Key, pair.Value.File)), "Unresolved action manifest");
+        Check(RoleDiscovery.Scan(new(), default).Count == 0, "Role index ingested an action");
+        Console.WriteLine($"ACTION CLIENT PASS SPT wire, actual paths, CRC, {found.Count} entries, no role crossover");
+    }
+
     internal static void Run(string loader, string path)
     {
         var root = Directory.CreateTempSubdirectory("cb-wheel-").FullName;
@@ -150,7 +168,24 @@ internal static class DanceTests
               "layout round trip");
         Check(fileFor(root, "../bad") == null && fileFor(root, "0") == null &&
               fileFor(root, "other") != file, "account isolation");
-        foreach (var invalid in new[] { "{}", "{\"page\":0}", "{\"page\":1,\"slots\":[1]}" })
+        const string module = "characterbridge/actions/dance-sample-012.bundle";
+        var pin = new { slot = 63, clip = "Track", signature = 0x8fedcba9u, module };
+        var star = pin with { slot = -1 };
+        string Pinned(bool duplicated) => System.Text.Json.JsonSerializer.Serialize(new
+        {
+            page = 7, slots, actions = new[] { pin, duplicated ? pin : star }
+        });
+        File.WriteAllText(file, Pinned(false));
+        var pinned = read.Invoke(null, [file, empty]);
+        store.GetMethod("Write").Invoke(null, [file, pinned, true]);
+        using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file)))
+        {
+            var actions = doc.RootElement.GetProperty("actions");
+            Check(actions.GetArrayLength() == 2 && actions[0].GetProperty("signature").GetUInt32() == pin.signature &&
+                  actions[0].GetProperty("module").GetString() == module && actions[1].GetProperty("slot").GetInt32() == -1,
+                  "stable module pins in account wheel");
+        }
+        foreach (var invalid in new[] { Pinned(true), "{}", "{\"page\":0}", "{\"page\":1,\"slots\":[1]}" })
         {
             File.WriteAllText(file, invalid);
             try { read.Invoke(null, [file, empty]); throw new Exception("accepted incomplete layout"); }

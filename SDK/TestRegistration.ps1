@@ -5,7 +5,8 @@ param(
  [Alias('角色')][ValidatePattern('^[A-Za-z][A-Za-z0-9]{1,29}$')][string[]]$Role=@('Perlica','Daniya'),
  [Parameter(Mandatory)][string]$Archives,
  [ValidateRange(1025,65535)][Alias('端口')][int]$Port=27943,
- [Alias('保留测试')][switch]$KeepTest
+ [Alias('保留测试')][switch]$KeepTest,
+ [Alias('动作文件')][string[]]$ActionBundles=@()
 )
 $ErrorActionPreference='Stop'
 $GameDir=(Resolve-Path -LiteralPath $GameDir).Path
@@ -44,6 +45,23 @@ Get-ChildItem -LiteralPath $src -File | Where-Object {$_.Extension -in '.exe','.
 Copy-Item -LiteralPath "$src/SPT_Data" -Destination $test -Recurse
 # Only the tested mod and its role data. Never copy the synthetic or installed profiles.
 Copy-Item -LiteralPath "$fixture/SPT_Runtime/user/mods/CharacterBridge.Server" -Destination "$test/user/mods" -Recurse
+$expectedActions=@()
+if($ActionBundles.Count){
+ . "$PSScriptRoot/Tools/Unity6Checks.ps1"
+ $actions="$test/user/mods/CharacterBridge.Server/bundles/characterbridge/actions"
+ [void][IO.Directory]::CreateDirectory($actions)
+ foreach($item in $ActionBundles){
+  $file=Get-Item -LiteralPath $item
+  if($file.Name -cnotmatch '\A(?:dance-[a-z0-9][a-z0-9_-]{0,73}|cb-actions-[a-z0-9][a-z0-9_-]{0,47})\.bundle\z'){
+   throw "Invalid action path $file"
+  }
+  Assert-CbUnity6Bundle $file.FullName -LegacyAction
+  $target=Join-Path $actions $file.Name
+  [IO.File]::Copy($file.FullName,$target,$false)
+  if((Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash){throw "Changed action $file"}
+  $expectedActions+=$file.Name
+ }
+}
 $probeDest=New-Item -ItemType Directory -Path "$test/user/mods/CharacterBridge.ServerProbe"
 Copy-Item -LiteralPath "$probe/bin/Release/net10.0/CharacterBridge.ServerProbe.dll" -Destination $probeDest.FullName
 $config="$test/SPT_Data/configs/http.json"
@@ -66,6 +84,16 @@ foreach ($item in $Role) {
  $rows=@(Select-String -LiteralPath $log -SimpleMatch "Volcano.$item] Customizations 6/6, Ragman offers 2/2.")
  if ($rows.Count -ne 1) { throw "Expected one registration for $item. Inspect $log" }
  Write-Host $rows[0].Line
+}
+foreach($name in $expectedActions){
+ $rows=@(Select-String -LiteralPath $log -SimpleMatch "[CB.TestOnly] action $name verified ")
+ if($rows.Count -ne 1){throw "Expected registered action $name. Inspect $log"}
+ Write-Host $rows[0].Line
+}
+if(Test-Path -LiteralPath "$test/user/profiles"){
+ if(Get-ChildItem -LiteralPath "$test/user/profiles" -Filter '*.json' -Recurse -Force -File | Select-Object -First 1){
+  throw "Unexpected player data. Inspect $dest"
+ }
 }
 Write-Host "SPT HOST PASS. Normal exit $($p.ExitCode)"
 # Only reachable after the registration marker and a successful test.

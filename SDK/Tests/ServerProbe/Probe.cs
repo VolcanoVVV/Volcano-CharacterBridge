@@ -37,6 +37,18 @@ public sealed class Probe(IHostApplicationLifetime lifetime, BundleLoader loader
         lifetime.ApplicationStarted.Register(() =>
         {
             Console.WriteLine($"[CB.TestOnly] host started {id}, bundles={loader.GetBundles().Count}");
+            const string mod = "user/mods/CharacterBridge.Server";
+            const string prefix = "characterbridge/actions/";
+            string folder = Path.Combine(mod, "bundles", prefix);
+            if (Directory.Exists(folder))
+                foreach (var file in Directory.EnumerateFiles(folder, "*.bundle"))
+                {
+                    string name = Path.GetFileName(file);
+                    var info = loader.GetBundle(prefix + name);
+                    if (info == null || info.FileName != prefix + name || info.Dependencies.Count != 0 ||
+                        info.Size != new FileInfo(file).Length || info.ModPath.Replace('\\', '/') != mod) continue;
+                    Console.WriteLine($"[CB.TestOnly] action {name} verified {info.Size} bytes crc={info.Crc:X8}");
+                }
             lifetime.StopApplication();
         });
         return Task.CompletedTask;

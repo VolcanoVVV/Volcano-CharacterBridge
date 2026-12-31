@@ -86,7 +86,7 @@ foreach($name in $expected.Keys){
                 if ($Foundation) {
                     $project = if ($name -eq 'Dance') { 'Dance' } elseif ($entry.Name -eq 'CharacterBridge.Server.dll') { 'SharedServer' } else { 'Client' }
                     $source = "$PSScriptRoot/../$project/bin/Release/net10.0/$($entry.Name)"
-                    if ($project -eq 'SharedServer' -and ('SPTarkov.Server.Core' -notin $refs -or 'WorkshopRouter' -notin $types -or 'Registration' -notin $types)) {
+                    if ($project -eq 'SharedServer' -and ('SPTarkov.Server.Core' -notin $refs -or 'WorkshopRouter' -notin $types -or 'Registration' -notin $types -or 'ActionRegistration' -notin $types)) {
                         throw 'Incomplete registration module'
                     }
                     $buffer.Position = 0

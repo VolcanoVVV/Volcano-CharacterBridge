@@ -88,13 +88,17 @@ function Invoke-CbUnity6 {
     }
 }
 
-function Assert-CbUnity6Bundle([string]$Path) {
+function Assert-CbUnity6Bundle([string]$Path, [switch]$LegacyAction) {
     Assert-CbPlainPath $Path -IgnorePins
     $stream = [IO.File]::OpenRead($Path)
     try {
         $header = [byte[]]::new(64)
+        $revision='6000\.5\.7f1'
+        if ($LegacyAction -and [IO.Path]::GetFileName($Path) -cmatch '\Acb-actions-[a-z0-9][a-z0-9_-]{0,47}\.bundle\z') {
+            $revision='(?:6000\.5\.7f1|2022\.3\.43f1)'
+        }
         if ($stream.Read($header,0,64) -ne 64 -or
-            [Text.Encoding]::ASCII.GetString($header) -cnotmatch '(?s)^UnityFS\x00.{4}[^\x00]*\x006000\.5\.7f1\x00') {
+            [Text.Encoding]::ASCII.GetString($header) -cnotmatch ('(?s)^UnityFS\x00.{4}[^\x00]+\x00'+$revision+'\x00')) {
             throw "Unexpected UnityFS version in $Path"
         }
         # UnityFS stores the total byte count as a big-endian Int64 after the revision.

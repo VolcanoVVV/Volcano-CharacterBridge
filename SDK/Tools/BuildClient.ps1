@@ -122,6 +122,7 @@ if (!$CoreOnly) {
     if ($server.VersionInfo.ProductVersion -notmatch '^5\.0\.0-RELEASE(\+|$)') { throw 'Expected SPT 5.0.0 RELEASE' }
     & dotnet build "$sdk/SharedServer/CharacterBridge.Server.csproj" -c Release --nologo -v:q -warnaserror "-p:GameDir=$GameDir"
     if ($LASTEXITCODE) { throw 'Shared server compilation failed' }
+    if ($WithDance) { & "$PSScriptRoot/TestActionModules.ps1" -GameDir $GameDir -UseBuiltClient }
     $mod = "$stage/SPT_Runtime/user/mods/CharacterBridge.Server"
     [void][IO.Directory]::CreateDirectory($mod)
     Copy-Item -LiteralPath "$sdk/SharedServer/bin/Release/net10.0/CharacterBridge.Server.dll" -Destination $mod
@@ -154,8 +155,10 @@ if ($WithDance) {
 & "$PSScriptRoot/TestClientPackages.ps1" -Directory $run -GameDir $GameDir -Foundation -CoreOnly:$CoreOnly -WithDance:$WithDance -TravelDirectory $TravelDirectory
 if ($Unified) {
     . "$PSScriptRoot/InstallArchive.ps1"
-    $extra = if ($WithRoles) { $extensions } else { @() }
+    $extra = @(if ($WithRoles) { $extensions })
     $archives += New-CbInstallArchive -Run $run -Version $version -Packages $archives -Extensions $extra
+    & dotnet "$bin/ClientLifecycleTests.dll" $GameDir --install-manifest $archives[-1] $extra.Count $WithDance.IsPresent
+    if ($LASTEXITCODE) { throw 'BepInEx did not discover the unified client layout' }
 }
 $checks = foreach ($archive in $archives) {
     $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash

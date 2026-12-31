@@ -7,6 +7,7 @@
 - **做角色**　使用[角色制作指南](../docs/roles/README.md)和[起步页](开始制作.html)。独立 SDK 缺少 `docs` 时请先获取[完整主线](https://github.com/VolcanoVVV/Volcano-CharacterBridge/tree/main)，从仓库根创建干净制作副本。`Kit.ps1` 仅走 `Scan` 和 `Client`，旧的 `Build`、`Repack`、`Verify` 会主动终止。
 - **读回已准备的角色**　`Tools/New-Unity6RoleCheck.ps1` 要求现有角色工程。新模型先完成映射、转换、私有依赖核对和 `Starter.Build`。两条路线的输入不可互换。
 - **构建框架**　在仓库根运行 `./Build.ps1 -WithDance -WithRoles`，再执行 `./docs/tools/Test-ModuleBoundaries.ps1`。核对[构建与验证](../VERIFY.md)和[依赖审计](../docs/architecture/耦合审计.md)。模型注册测试使用 `Tools/TestRegistration5.ps1` 和带校验清单的独立 ZIP。
+- **制作独立动作**　有轨道的工程直接使用[单项导出和迁移](Docs/Dance.md)。只有 UEAnim 时使用[独立制作器](Tools/UEAnim/README.md)。`Tools/TestActionAuthoring.ps1` 提供无私人输入的最小回归。
 - **划分职责**　`API` 保存值契约，`Client/IL2CPP` 处理客户端生命周期，`SharedServer` 注册数据，`Dance` 单独打包。`Unity/Assets/Editor` 负责配方与导出，`Unity/Assets/Runtime` 由不同项目选择编译。专属逻辑归同级 `RolePacks/<ID>`。详见[模块界限](../docs/architecture/界限.md)。`Fika` 与 `DanceFika` 仅供历史移植参考。
 
 ## 5.0 光照 3.5.1 与 Render API 2

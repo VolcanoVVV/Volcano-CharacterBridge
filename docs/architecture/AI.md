@@ -2,6 +2,8 @@
 
 [模块界限](界限.md) · [上级执行书](../AI.md) · [工坊与运行时](../runtime/AI.md) · [验收](../qa/AI.md)
 
+[解决方案](../../CharacterBridge.slnx)按两端组织生产项目。新增扩展时保持 `RoleExtensions.txt`、`RolePacks/<ID>/Role.csproj` 和 `/Client/Roles/<ID>/` 分组一致，避免从界面分组推断运行时依赖。托管编译省略打包资源，交付走 `Build.ps1`。
+
 ## 需要真实的模块审计时
 
 1. 记录提交和改动范围，区分旧版、Unity 编辑器、生产 DLL、测试与打包输入。先读[上一次耦合审计](耦合审计.md)再核实当前值。

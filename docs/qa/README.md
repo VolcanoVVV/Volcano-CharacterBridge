@@ -63,6 +63,7 @@ node docs/tools/test_reader.cjs
 | 已登记扩展的旧工程 | 先查 [New-Unity6RoleCheck](../../SDK/Tools/New-Unity6RoleCheck.ps1) 的输入与配方，匹配 `RolePacks/<ID>` 源码。`-BuildBundles` 会执行工程脚本，仅运行已审查项目 |
 | 新游戏画风或生成器 | [隔离实验](../shaders/README.md)，对照无关画风的依赖、编译、材质绑定与开关，打包和回读需要另测 |
 | 原生回调、资源生命周期、工坊或服务端 | 完整构建和离线交互，再按下方选择实机镜头。`TestClientStartup.ps1` 等阶段脚本的旧标志仅覆盖相应阶段 |
+| 独立动作 | `./SDK/Tools/TestActionAuthoring.ps1 -VerifyServer` 生成中性轨道，检查单项、批量、配套表情、回读、ZIP、SPT 回调与客户端清单。可加 `-Count 254`。从 Blender 开始的测试见[制作器自检](../../SDK/Tools/UEAnim/README.md)。可另用 `./SDK/Tools/TestActionModules.ps1 -Bundles $files` 检查实际资源 |
 | 插件与接口 | 核对实际引用、已装程序集版本，分别测试扩展存在、缺席与卸载。`ABI scanned 0` 时没有测到角色 DLL |
 
 ```powershell
@@ -118,6 +119,32 @@ $fixture = $null
 | 正常离场 → 再进 | 看相机、覆盖状态和资源是否释放，下一局能否重新绑定 | Alt+F4 仅能说明进程中断，无法验正常释放 |
 
 性能要记录构建类型、分辨率、天气、同屏人数、冷启动与预热、帧时间分布、分配和释放。拆开渲染提交、骨架、物理和资源等待。相同条件比较，注明使用的样本和观测工具。参见[现有性能记录](../../PERFORMANCE-5.0.md)。
+
+## 单动作与混合安装的验收
+
+`$archives` 应指向有校验表的角色 ZIP 目录，`$modules` 指向所选动作目录。以下命令在独立副本启动监听本机的测试服，由探针在启动验证后正常停止，不应指向活动安装的用户数据目录。
+
+```powershell
+$files = @(Get-ChildItem -LiteralPath $modules -File -Filter '*.bundle' | ForEach-Object FullName)
+./SDK/TestRegistration.ps1 -Archives $archives -Role Perlica,Daniya -ActionBundles $files -KeepTest
+```
+
+核对每个角色的 6 个外观、2 份报价和每个 `[CB.TestOnly] action … verified`，最后应有 `SPT HOST PASS` 与正常退出。仅此结果不能证明轮盘出现或客户端画面正常。单机手测时，用原组合先保存旧轮盘，再做 0 → 1 → 2 → 1 → 2 的安装、移除、恢复。每步重启两端，分别核对共享动作、私有待机、收藏、空位、编号冲突和已分配的槽。最后撤下 Dance，确认核心可用且按键、相机和道具都已恢复。
+
+## 检查合包的实际插件目录
+
+`./Build.ps1 -WithRoles -WithDance -Unified` 会对 `Install/` 里的成品执行 [BepInEx 发现测试](../../SDK/Tests/IL2CPP/InstallDiscovery.cs)，只把 DLL 展开到独立临时目录。`DISCOVERY PASS` 要求入口标识、路径、进程过滤和依赖正确。完整组合预期 11 个插件入口，含兼容标记。核心单独构建应为 2 个。保留 `PACKAGE PASS`、`DISCOVERY PASS` 和同一轮 `SHA256.txt`。实机另核对启动、旧插件重复、角色目录及动作资源解析，不能把发现结果当作已执行或可游玩。
+
+## 0.9.0 发布判断
+
+| 对象 | 当前可以做什么 | 进入下一阶段前的证据 |
+|---|---|---|
+| SDK 作者工具 | 小范围 Alpha 试制，分开验证模型、画风与单支动作 | 由另一名作者在干净检出从有权使用的原件开始，完成建模输入、配方、材质、动作、独立回读、更新及回退。验证无私有路径、完整授权和失败提示 |
+| 单机客户端与共享服务端 | 内部 Alpha 候选。可审核源码和隔离安装包 | 同一批 DLL 在干净 5.0 实机完成全新安装、旧目录升级、无扩展启动、两名角色换装、重登、正常离场与撤回。覆盖冷加载、检视和双骨架，检查藏身处反向剔除、第三人称与舞蹈的受光差别 |
+| 公开 Beta | 先收集上述实机证据，声明测试范围和已知问题 | 交叉复核天气、夜视、热成像、语音、工坊写入、同屏性能、动作增删和异常恢复。对可能损坏档案、卡住角色、覆盖其他模组或出现持续严重画面问题的情况先修复并回归 |
+| 正式版 1.0.0 | 待 Beta 稳定后决定 | 固定接口和升级约定，明确仍依赖核心的七个扩展的兼容策略。复查所有交付角色、跨画风、旧档和长时间切图。公布可复现构建、校验、许可、迁移、回退及支持范围，核销阻断问题 |
+
+第三方模组和 Fika 本轮不列入单机支持。仓库源码公开、提供内部试用包、创建公开二进制发行版是独立操作。
 
 ## 发包与回退
 

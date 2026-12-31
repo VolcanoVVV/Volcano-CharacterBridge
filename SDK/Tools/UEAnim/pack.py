@@ -1,5 +1,5 @@
-"""UEAnim to standalone SPT 4.1.6 action packs. No live install or audio discovery."""
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, wave, zipfile
+"""UEAnim to SPT 5.0 single-action modules. No live install or audio discovery."""
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, wave, zipfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'Output'
@@ -45,9 +45,9 @@ def entry(file,used):
 def validate(rows,slug,cfg,authorized,private_idle=False):
     check_slug(slug)
     if not rows: raise ValueError('请先选择 .ueanim 文件。')
-    for p in [cfg['model'],cfg['profile'],cfg['blender'],cfg['unity'],cfg['game']/ 'SPT_Runtime/SPTarkov.Server.Core.dll',HERE/'Builder.zip']:
+    for p in [cfg['model'],cfg['profile'],cfg['blender'],cfg['unity'],HERE/'Builder.zip']:
         if not p.is_file(): raise FileNotFoundError(f'找不到 {p}，请检查 settings.json。')
-    if not shutil.which('dotnet'): raise ValueError('请安装 .NET 10 SDK。')
+    if not shutil.which('pwsh'): raise ValueError('请安装 PowerShell 7。')
     used=occupied()
     if private_idle: used.discard(2)
     items=[]
@@ -71,7 +71,7 @@ def validate(rows,slug,cfg,authorized,private_idle=False):
         if row['intro'] and Path(row['intro'])==Path(row['audio']): raise ValueError('Intro 和 Loop 请选择不同文件。')
         for kind in ('audio','intro'):
             if not row[kind]: continue
-            if not authorized: raise ValueError('请确认所选音频可随联机动作包分发。')
+            if not authorized: raise ValueError('请确认所选音频可随动作包分发。')
             a=Path(row[kind])
             if not a.is_file() or a.suffix.lower() not in ('.wav','.ogg'):
                 raise ValueError('请选择有效 WAV 或 OGG。')
@@ -99,68 +99,109 @@ def check_period(length,seconds,title):
     if abs(length-count*seconds)>.025:
         raise ValueError(f'「{title}」动作一轮 {seconds:.6f} 秒，音频 {length:.6f} 秒。'
                          f'请选完整的整数轮，最近为 {count} 轮 {count*seconds:.6f} 秒，允许相差 25 毫秒。')
-def publish(archive,dest,slug):
-    name='CB-Actions-'+slug
-    prefix='SPT_Runtime/user/mods/'+name+'/'
-    key='characterbridge/actions/cb-actions-'+slug+'.bundle'
-    # Standalone distributions carry the notices in Builder.zip. For an older
-    # builder in the source tree, obtain them from the maintained SDK.
-    prefix_nc='CharacterBridge-Licenses/'
-    index=prefix_nc+'SHA256SUMS.txt'
+def publish(archive, dest, slug, action_id):
+    """Copy one verified module. The ZIP must never supply executable code."""
+    if not re.fullmatch('[a-z0-9][a-z0-9_-]{0,23}', slug) or not 1 <= action_id <= 254:
+        raise ValueError('无效动作标识')
+    stem = f'dance-{slug}-{action_id:03d}'
+    if archive.name != stem + '.zip':
+        raise ValueError('动作包文件名不符')
+    payload = 'SPT_Runtime/user/mods/CharacterBridge.Server/bundles/characterbridge/actions/' + stem + '.bundle'
+    prefix = 'CharacterBridge-Licenses/'
+    index = prefix + 'SHA256SUMS.txt'
     with zipfile.ZipFile(HERE/'Builder.zip') as builder:
-        if index in builder.namelist():
-            data=builder.read(index)
-            if hashlib.sha256(data).hexdigest().upper()!='112ED77109B856C71471A966F7EFE46FC4F0396D83E7FFA59AE46EC34EEC1155':
-                raise ValueError('Builder license manifest')
-            notices={index:data}
-            for line in data.decode('ascii').splitlines():
-                path=prefix_nc+line[66:]
-                raw=builder.read(path)
-                if hashlib.sha256(raw).hexdigest()!=line[:64]:raise ValueError(path)
-                notices[path]=raw
-        else:
-            sdk=HERE.parents[1]
-            if (sdk/'AuthorKit/Source').is_dir():sdk=sdk/'AuthorKit/Source'
-            if not (sdk/'Tools/cb_licenses.py').is_file():
-                raise ValueError('Please rebuild Builder.zip with make_builder.py')
-            sys.path.insert(0,str(sdk/'Tools'))
-            import cb_licenses
-            notices=cb_licenses.entries()
-    with zipfile.ZipFile(archive) as z, zipfile.ZipFile(dest/archive.name,'w',zipfile.ZIP_DEFLATED,compresslevel=2) as result:
-        entries={}
-        for n in z.namelist():
-            path=n.replace('\\','/')
-            if path.endswith('/'):continue
-            if path in entries:raise ValueError('Duplicate entry '+path)
-            entries[path]=n
-        incoming={k for k in entries if k.startswith(prefix_nc)}
-        if incoming and (incoming!=set(notices) or any(z.read(entries[k])!=notices[k] for k in incoming)):
+        data = builder.read(index)
+        if hashlib.sha256(data).hexdigest().upper() != '112ED77109B856C71471A966F7EFE46FC4F0396D83E7FFA59AE46EC34EEC1155':
+            raise ValueError('Builder license manifest')
+        notices = {index: data}
+        for line in data.decode('ascii').splitlines():
+            name = prefix + line[66:]
+            raw = builder.read(name)
+            if hashlib.sha256(raw).hexdigest() != line[:64]:
+                raise ValueError(name)
+            notices[name] = raw
+    with zipfile.ZipFile(archive) as z:
+        if sorted(z.namelist()) != sorted([*notices, payload]):
+            raise ValueError('动作模块应只有一个资源文件和完整声明。')
+        if any(z.read(k) != v for k,v in notices.items()):
             raise ValueError('Action package license mismatch')
-        for path in incoming:del entries[path]
-        if set(entries)!={prefix+name+'.dll',prefix+'bundles.json',prefix+'bundles/'+key}:
-            raise ValueError('动作包目录不完整。')
-        for path,data in notices.items():
-            target=dest/path
-            target.parent.mkdir(exist_ok=True,parents=True)
+        info = z.getinfo(payload)
+        with z.open(info) as stream:
+            header = stream.read(64)
+            version = re.match(rb'UnityFS\x00.{4}[^\x00]+\x006000\.5\.7f1\x00', header, re.S)
+            if (not version or len(header) < 64 or
+                    int.from_bytes(header[version.end():version.end()+8], 'big') != info.file_size):
+                raise ValueError('无效的 Unity 6 动作文件')
+            target = dest / payload
+            target.parent.mkdir(exist_ok=True, parents=True)
+            with target.open('xb') as output:
+                output.write(header)
+                shutil.copyfileobj(stream, output)
+    for name,data in notices.items():
+        target = dest / name
+        target.parent.mkdir(exist_ok=True,parents=True)
+        if target.exists() and target.read_bytes() != data:
+            raise ValueError('Conflicting licenses')
+        if not target.exists():
             target.write_bytes(data)
-            result.writestr(path,data)
-        for path,n in entries.items():
-            data=z.read(n)
-            if not data: raise ValueError('空文件 '+path)
-            if path.endswith('.json') and json.loads(data)['manifest'][0]['key']!=key:
-                raise ValueError('服务端清单与 bundle 不匹配。')
-            target=dest/path
-            target.parent.mkdir(exist_ok=True,parents=True)
-            target.write_bytes(data)
-            result.writestr(path,data)
-    with zipfile.ZipFile(dest/archive.name) as check:
-        if check.testzip() or any(check.read(k)!=v for k,v in notices.items()):raise ValueError('Action release verification')
+    shutil.copyfile(archive, dest / archive.name)
+
+def stage_builder(payload, cache):
+    """Use the trusted local Builder.zip. Never run scripts from a stale or edited cache."""
+    fresh = not (cache/'ready').exists()
+    with zipfile.ZipFile(payload) as z:
+        seen = set()
+        for info in z.infolist():
+            name = info.filename
+            parts = name.split('/')
+            path = cache.joinpath(*parts)
+            if (name.casefold() in seen or any(not part or part in ('.','..') for part in parts)
+                    or chr(92) in name or ':' in name or path.resolve() != path.absolute()
+                    or not path.resolve().is_relative_to(cache)):
+                raise ValueError('不安全的制作器文件 '+name)
+            seen.add(name.casefold())
+            if fresh and not path.exists():
+                path.parent.mkdir(parents=True,exist_ok=True)
+                with path.open('xb') as dest, z.open(info) as src:
+                    shutil.copyfileobj(src,dest)
+            if not path.is_file() or path.read_bytes()!=z.read(info):
+                raise ValueError('制作器缓存与原包不同，请保留现场并重新准备工具 '+name)
+        if not {'tools/new-actionpack.ps1','sha256sums.txt'}.issubset(seen):
+            raise ValueError('制作器文件不完整')
+    if fresh:
+        (cache/'ready').touch(exist_ok=False)
+
+def commit_release(staged, slug):
+    """Publish a complete directory on Windows, never replace an earlier export."""
+    target = OUT / slug
+    try:
+        # A scanner can briefly hold an open handle on a just-written ZIP.
+        for pause in (0, .05, .1, .2, .4, .8, 1.6):
+            if pause:
+                time.sleep(pause)
+            check_slug(slug)
+            if (OUT.resolve() != OUT.absolute() or staged.resolve() != staged.absolute()
+                    or os.path.lexists(target)):
+                raise ValueError('输出目录已存在或经过链接')
+            try:
+                staged.rename(target)
+                return target
+            except PermissionError as exc:
+                if getattr(exc, 'winerror', None) not in (5, 32, 33):
+                    raise
+                last = exc
+        raise last
+    except (ValueError, OSError) as exc:
+        raise RuntimeError(f'未写入 {target}。成品保留在 {staged}。{exc}') from exc
+
 def build(rows,slug,private_idle,in_place,authorized,notify=print):
     cfg=settings()
     rows=validate(rows,slug,cfg,authorized,private_idle)
+    if OUT.resolve()!=OUT.absolute(): raise ValueError('输出目录不能位于链接中')
     OUT.mkdir(exist_ok=True)
     payload=HERE/'Builder.zip'
-    cache=HERE/'.cb'/hashlib.sha256(payload.read_bytes()).hexdigest()[:8]
+    cache=HERE/'.cb'/hashlib.sha256(payload.read_bytes()).hexdigest()[:16]
+    if cache.resolve()!=cache.absolute(): raise ValueError('制作器缓存不能位于链接中')
     cache.mkdir(parents=True,exist_ok=True)
     import msvcrt
     with (cache/'run.lock').open('a+b') as lock:
@@ -168,11 +209,10 @@ def build(rows,slug,private_idle,in_place,authorized,notify=print):
         try: msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
         except OSError: raise RuntimeError('本工具正在构建另一个包，请等它完成。')
         rows=validate(rows,slug,cfg,authorized,private_idle)
-        if not (cache/'ready').exists():
-            with zipfile.ZipFile(payload) as z: z.extractall(cache)
-            (cache/'ready').touch()
+        stage_builder(payload,cache)
         logs=cache/'Logs'/slug
         logs.mkdir(parents=True,exist_ok=True)
+        success=False
         src=cache/'ActionPacks'/slug
         src.parent.mkdir(exist_ok=True)
         if src.exists(): raise ValueError(f'发现未结束的任务，请检查 {src} 或改用新包名。')
@@ -208,32 +248,39 @@ def build(rows,slug,private_idle,in_place,authorized,notify=print):
                 for warning in report.get('warnings',[]): info.append('    提示   '+str(warning))
             save(src/'Emotes.json',catalog)
             notify('2/3   Unity 正在打包并复读校验，首次导入会稍久…')
-            book=cache/'Build/Books'/slug
-            try:
-                run(['powershell.exe','-NoProfile','-NonInteractive','-File',cache/'Tools/New-ActionPack.ps1',
-                     '-Pack',slug,'-GameDir',cfg['game'],'-Editor',cfg['unity']],logs/'build.log',cache)
-            except RuntimeError as exc:
-                logfile=book/'book.log'
-                if logfile.exists():
-                    log=logfile.read_text(encoding='utf8',errors='replace')
-                    if 'Audio loop must cover' in log: raise ValueError('音频长度须为动作周期的整数倍，误差不超过 25 毫秒。\n'+'\n'.join(info)+'\n'+str(logfile))
-                    raise RuntimeError(str(exc)+'\nUnity 日志 '+str(logfile)) from exc
-                raise
+            books=cache/'Build/Books'/slug
+            previous=set(books.glob('*'))
+            run(['pwsh','-NoProfile','-NonInteractive','-File',cache/'Tools/New-ActionPack.ps1',
+                 '-Pack',slug,'-Editor',cfg['unity']],logs/'build.log',cache)
+            current=[p for p in books.glob('*') if p not in previous and p.is_dir()]
+            if len(current)!=1:
+                raise RuntimeError('缺少本次导出目录 '+str(books))
+            book=current[0]
+            hashes={line[66:]:line[:64].lower() for line in load(book/'SHA256SUMS.txt').splitlines()}
+            expected={f"dance-{slug}-{item['id']:03d}.zip" for item in catalog['items']}
+            if expected!={p.name for p in book.glob('*.zip')}:
+                raise ValueError('动作包数量或名称不符')
+            for name in expected:
+                if hashes.get(name)!=hashlib.sha256((book/name).read_bytes()).hexdigest():
+                    raise ValueError('动作包摘要不符 '+name)
             for line in (book/'book.log').read_text(encoding='utf8',errors='replace').splitlines():
                 if line.startswith('CB TIMING '): info.append('实际时间轴   '+line[10:])
-            notify('3/3   正在校验服务端清单和安装目录…')
-            with tempfile.TemporaryDirectory(dir=cache) as tmp:
-                dest=Path(tmp)/'release'
-                dest.mkdir()
-                publish(book/('CB-Actions-'+slug+'.zip'),dest,slug)
-                shutil.copytree(src,dest/'Sources')
-                (dest/'安装说明.txt').write_text('退出服务端，把 SPT_Runtime 合并到服务端游戏根目录。重启两端，按住 N 点 R 查看仓库。\n'
-                    +'分享时只需要同目录的 ZIP。请保留 Sources 以便核对编号。\n角色 '+catalog['profile']+'\n'+'\n'.join(info)+'\n',encoding='utf-8-sig')
-                dest.rename(OUT/slug)
-            return OUT/slug
+            notify('3/3   正在校验独立动作模块和安装目录…')
+            dest=Path(tempfile.mkdtemp(prefix='release-',dir=cache))
+            for item in catalog['items']:
+                publish(book/f"dance-{slug}-{item['id']:03d}.zip",dest,slug,item['id'])
+            shutil.copytree(src,dest/'Sources')
+            (dest/'安装说明.txt').write_text('先装 Core、Dance 和服务端 2.1.0。退出两端，将选中的 ZIP 解压到服务端游戏根目录。重启两端，按住 N 点 R 查看仓库。\n'
+                +'每个 ZIP 对应一项动作，可单独安装。请保留 Sources 以便核对编号。\n角色 '+catalog['profile']+'\n'+'\n'.join(info)+'\n',encoding='utf-8-sig')
+            result=commit_release(dest,slug)
+            success=True
+            return result
         finally:
             # Only the new job directory created above is temporary.
-            shutil.rmtree(src)
+            if (success and os.environ.get('CB_KEEP_WORKSPACE')!='1'
+                    and src.resolve()==src.absolute() and src.parent==cache/'ActionPacks'
+                    and not any((d/k).exists() for d in (src,src.parent,cache) for k in ('.keep','.cb-keep'))):
+                shutil.rmtree(src)
 
 def duration(file):
     # Load the data-only reader without importing the Blender add-on.
@@ -252,7 +299,7 @@ def gui(paths,smoke=False):
     from datetime import datetime
     import threading,queue
     root=tk.Tk()
-    root.title('CharacterBridge   /   动作包制作器     ·     SPT 4.1.6')
+    root.title('CharacterBridge   /   动作包制作器     ·     SPT 5.0.0')
     if smoke: root.withdraw()
     root.minsize(870,620)
     root.geometry('980x675')
@@ -392,7 +439,7 @@ def gui(paths,smoke=False):
         button(sound,'清空',lambda k=key:var[k].set(''))
         ttk.Entry(sound,textvariable=var[key],state='readonly').pack(side='left',fill='x',expand=True)
     flags=line()
-    for v,s in [(in_place,'原地播放（保留上下位移）'),(private_idle,'本包全为角色专属待机'),(allow,'我有权使用并随联机动作包分发所选音频')]:
+    for v,s in [(in_place,'原地播放（保留上下位移）'),(private_idle,'本包全为角色专属待机'),(allow,'我有权使用并随动作包分发所选音频')]:
         ttk.Checkbutton(flags,text=s,variable=v).pack(side='left',padx=(0,15))
     ttk.Separator(area).pack(fill='x',pady=8)
     bottom=line()

@@ -72,7 +72,74 @@ internal static class PlaybackTests {
         Debug.Log($"TRAVEL PASS {rig.P.id} tracks={count} restored={library.restoredTravel}");
     }
 
+    static void CheckModules() {
+        const string prefix = "characterbridge/actions/";
+        var p = new Profile { id = "Fixture", joints = new[] { new CharacterBridge.Joint { source = "joint" } } };
+        KeyValuePair<string, Library> Book(string slug, string clip = "Same", string role = "*", int id = 10) {
+            var e = new Emote { id = id, clip = clip, name = slug, signature = 0x8fedcba9,
+                data = new ClipData { bone = new[] { "joint" }, shape = Array.Empty<string>(), emoteId = id } };
+            string key = prefix + slug + ".bundle";
+            var lib = new Library { profile = role, items = new[] { e } };
+            lib.CheckModule(key);
+            return new KeyValuePair<string, Library>(key, lib);
+        }
+        Emote[] Merge(params KeyValuePair<string, Library>[] entries) =>
+            Library.Merge(p, null, new Dictionary<string, ClipData>(), Array.Empty<Emote>(), entries, _ => {});
+        var a = Book("dance-z-010");
+        var b = Book("dance-a-010");
+        var both = Merge(a, b);
+        Require(both.Length == 2 && both[0].id == 10 && both[0].module == b.Key && both[1].id == 254 &&
+            both[1].module == a.Key && both[1].data.emoteId == 254 && a.Value.items[0].data.emoteId == 10,
+            "module collision, isolate assigned slot from authored track");
+        Require(Merge(b, a).Select(e => e.module).SequenceEqual(both.Select(e => e.module)), "filesystem order");
+        var layout = new WheelLayout { favorites = new[] { 10 } }; // legacy number-only layout
+        layout.slots[0] = 10;
+        var old = new WheelState(Merge(a), layout);
+        Require(old.dirty && old.Slot(0).module == a.Key && old.Star(10) && layout.favorites.Length == 0,
+            "pin old layout on first successful resolution");
+        layout = JsonUtility.FromJson<WheelLayout>(JsonUtility.ToJson(layout));
+        Require(layout.Valid && layout.actions.Count == 2, "module layout round trip");
+        var moved = new WheelState(both, layout);
+        Require(!moved.dirty && moved.Slot(0).id == 254 && moved.Star(254) && !moved.Star(10),
+            "favorite followed a reused numeric slot");
+        var missing = new WheelState(Merge(b), layout);
+        Require(missing.Slot(0) == null && !missing.Star(10) && missing.shown.Count == 1,
+            "uninstalled module must not trigger a different clip");
+        var restored = new WheelState(Merge(a), layout);
+        Require(restored.Slot(0).module == a.Key && restored.Star(10), "restored module did not recover bindings");
+        var idle = Book("dance-rest-002", "Avatar_Idle", p.id, 2);
+        var privateLayout = WheelLayout.Initial(Merge(b));
+        privateLayout.idles.Add(new IdlePin { role = p.id, slot = 0, clip = "Avatar_Idle", module = idle.Key });
+        var withIdle = Merge(b, idle);
+        Require(new WheelState(withIdle, privateLayout, p.id).Slot(0).IsIdle &&
+            new WheelState(withIdle, privateLayout, "Other").Slot(0).module == b.Key &&
+            new WheelState(Merge(b), privateLayout, p.id).Slot(0).module == b.Key, "private idle or fallback");
+        var legacy = Book("cb-actions-compat");
+        Require(Merge(a, legacy).Length == 1, "duplicated legacy action");
+        var multi = new Library { profile = "*", items = new[] { both[0], both[1] } };
+        multi.CheckModule(legacy.Key);
+        bool rejected = false;
+        try { multi.CheckModule(a.Key); } catch (InvalidDataException) { rejected = true; }
+        Require(rejected, "multi-action module accepted");
+        rejected = false;
+        try { Book("dance-private-002", "Private_Idle"); } catch (InvalidDataException) { rejected = true; }
+        Require(rejected, "unscoped private idle");
+        // All authors pick the same preferred ID, track name and duration.
+        // The last module must not replace a valid one or wrap into Stop.
+        var saturated = Enumerable.Range(1, 255).Select(i => Book($"dance-test{i:D3}-010")).ToArray();
+        var limit = Merge(saturated);
+        Require(limit.Length == 254 && limit.Select(e => e.id).SequenceEqual(Enumerable.Range(1, 254)) &&
+            limit.Select(e => e.module).Distinct().Count() == 254 && limit.All(e => e.data.emoteId == e.id) &&
+            limit.All(e => e.module != saturated.Last().Key), "catalog capacity or duplicate module identity");
+        var incompatible = Book("dance-missing-010");
+        incompatible.Value.items[0].data.bone[0] = "missing";
+        Require(!incompatible.Value.Compatible(incompatible.Value.items[0], p, null) &&
+            Merge(incompatible, a).Single().module == a.Key, "incompatible module suppressed a compatible neighbor");
+        Debug.Log("MODULE WHEEL PASS collision, legacy, favorites, removal, restore, role scope, capacity=254");
+    }
+
     internal static void Run(Profile p, AssetBundle bundle, RigAssets assets, List<SkinnedMeshRenderer> parts) {
+        CheckModules();
         var root = Path.Combine(Environment.GetEnvironmentVariable("CB_GAME"), "SPT_Runtime/user/mods");
         var travel = Path.Combine(Environment.GetEnvironmentVariable("CB_GAME"), "Travel");
         var books = new List<KeyValuePair<string, Library>>();

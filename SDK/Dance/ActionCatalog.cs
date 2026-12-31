@@ -13,6 +13,8 @@ public sealed partial class DancePlugin {
  RoleDiscovery.FileStamp loadingStamp;
  string loadingKey;
  int scanned=-1,previousModels=-1;
+ int walkingRevision=-1;
+ Dictionary<string,RoleDiscovery.Result>.Enumerator pendingEntries;
  float nextRetry;
  readonly RetryFiles retryFiles=new RetryFiles();
  readonly HashSet<string> notices=new HashSet<string>();
@@ -54,6 +56,8 @@ public sealed partial class DancePlugin {
  // Never wait for a bundle in the wheel, input handler or camera callbacks.
  // Check the raw SPT CRC off-thread, then admit only one Unity request at a time.
  void ReleasePendingBook(){
+  walkingRevision=scanned=-1;
+  pendingEntries=default;
   var pending=loading;
   loading=null;
   if(pending==null)return;
@@ -65,14 +69,17 @@ public sealed partial class DancePlugin {
   if(loading!=null){
    if(!loading.isDone)return;
    FinishBook();
-   scanned=-1;
-   return;
   }
-  if(actionFiles.HasVerified&&(scanned!=actionFiles.Revision||
+  if(actionFiles.HasVerified&&(walkingRevision>=0||scanned!=actionFiles.Revision||
      retryFiles.Count!=0&&Time.unscaledTime>=nextRetry)){
-   var entries=actionFiles.Entries();
-   while(entries.MoveNext()){
-    var (key,result)=entries.Current;
+   // RoleDiscovery publishes immutable snapshots. Resume at the next entry
+   // instead of walking every completed book again for each Unity request.
+   if(walkingRevision!=actionFiles.Revision){
+    pendingEntries=actionFiles.Entries();
+    walkingRevision=actionFiles.Revision;
+   }
+   while(pendingEntries.MoveNext()){
+    var (key,result)=pendingEntries.Current;
     if(!result.Ready||books.ContainsKey(key))continue;
     var stamp=result.File;
     try{
@@ -84,6 +91,8 @@ public sealed partial class DancePlugin {
     }catch(Exception error){Log.LogWarning("Action request "+key+" / "+error.Message);}
    }
    scanned=actionFiles.Revision;
+   walkingRevision=-1;
+   pendingEntries=default;
    nextRetry=Time.unscaledTime+5;
   }
   if(previousModels!=packs.Count||catalogRevision!=books.Count+packs.Count)RebuildCatalogs();
@@ -100,6 +109,7 @@ public sealed partial class DancePlugin {
    var travel=Path.Combine(Path.GetDirectoryName(Location),"Travel");
    var legacy=Path.Combine(Path.GetDirectoryName(typeof(BridgePlugin).Assembly.Location),"Travel");
    var catalog=Library.Read(book,travel,legacy);
+   catalog.CheckModule(key);
    books.Add(key,(book,catalog));
    book=null;
    retryFiles.Loaded(key);

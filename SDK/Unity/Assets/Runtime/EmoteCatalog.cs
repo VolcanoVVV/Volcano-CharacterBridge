@@ -20,6 +20,9 @@ namespace CharacterBridge {
  internal bool Retired=>clip=="SideBeat";
  [NonSerialized] public AudioClip sound,introSound;
  [NonSerialized] public uint signature;
+ // A server key, never a value supplied by the embedded Emotes.json. Two
+ // authors can use the same clip name, duration and preferred numeric slot.
+ [NonSerialized] public string module;
  public void Bind(ClipData track,AudioClip trackAudio,AudioClip opening=null){
   data=track;track.emoteId=id;sound=trackAudio;
   introSound=opening;
@@ -49,6 +52,16 @@ namespace CharacterBridge {
  public Emote[] items;
  [NonSerialized] public int restoredTravel;
  public static string Key(string role)=>"characterbridge/actions/"+role.ToLowerInvariant()+".bundle";
+ // Only the new single-action namespace has this invariant. Role actions
+ // and existing cb-actions-* libraries keep their historical cardinality.
+ public void CheckModule(string key){
+  if(!key.StartsWith("characterbridge/actions/dance-",StringComparison.Ordinal))return;
+  if(items==null||items.Length!=1||items[0]==null||items[0].Retired)
+   throw new InvalidDataException("Expected one active action in "+key);
+  if(items[0].IsIdle&&profile=="*")
+   throw new InvalidDataException("Private idle requires an explicit role in "+key);
+  items[0].module=key;
+ }
  public static bool IsKey(string key){
   const string prefix="characterbridge/actions/";
   if(string.IsNullOrEmpty(key)||!key.StartsWith(prefix,StringComparison.Ordinal)||!key.EndsWith(".bundle",StringComparison.Ordinal))return false;
@@ -130,10 +143,20 @@ namespace CharacterBridge {
  }
  public bool Targets(Profile p)=>profile==p.id||items!=null&&items.Any(item=>!item.IsIdle);
  bool InScope(Emote item,Profile p)=>!item.IsIdle||profile==p.id;
- public bool Compatible(Emote item,Profile p,Mesh mesh){
-  if(!InScope(item,p))return false;
-  foreach(string name in item.data.bone)if(!Array.Exists(p.joints,j=>j.source==name))return false;
-  return item.data.bone.Length>0||(mesh&&item.data.shape.Any(x=>ExpressionMap.Supports(mesh,x)));
+ public bool Compatible(Emote item,Profile p,Mesh mesh)=>InScope(item,p)&&HasChannels(item,p,mesh,null);
+ static bool HasChannels(Emote item,Profile p,Mesh mesh,HashSet<string> sources){
+  if(item.data.bone.Length==0){
+   if(!mesh)return false;
+   foreach(var shape in item.data.shape)if(ExpressionMap.Supports(mesh,shape))return true;
+   return false;
+  }
+  foreach(string name in item.data.bone){
+   if(sources!=null){if(!sources.Contains(name))return false;continue;}
+   bool found=false;
+   foreach(var joint in p.joints)if(joint.source==name){found=true;break;}
+   if(!found)return false;
+  }
+  return true;
  }
  public static Emote[] Load(AssetBundle library,Profile profile,Dictionary<string,ClipData> clips){
   var catalog=Read(library);
@@ -143,11 +166,13 @@ namespace CharacterBridge {
   foreach(var item in scoped)clips.Add(item.clip,item.data);
   return scoped;
  }
- // Clip names are local to a bundle. Slot IDs remain stable for wheel layouts and Fika.
+ // Keep legacy libraries first. Reserve numeric IDs independently of local
+ // compatibility, then resolve saved module identities in WheelState.
  public static Emote[] Merge(Profile p,Mesh mesh,Dictionary<string,ClipData> clips,Emote[] builtIn,
    IEnumerable<KeyValuePair<string,Library>> books,Action<string> warn){
   var result=new List<Emote>(builtIn.Where(a=>!a.Retired));
-  var entries=books.OrderBy(b=>b.Key.StartsWith("embedded/",StringComparison.Ordinal)?0:b.Key==Key(b.Value.profile)?1:2)
+  var entries=books.OrderBy(b=>b.Key.StartsWith("embedded/",StringComparison.Ordinal)?0:b.Key==Key(b.Value.profile)?1:
+    b.Key.StartsWith("characterbridge/actions/dance-",StringComparison.Ordinal)?3:2)
     .ThenBy(b=>b.Key,StringComparer.Ordinal)
     .SelectMany(b=>b.Value.items.Select(item=>new{book=b.Value,key=b.Key,item}))
     .OrderBy(e=>e.item.IsIdle).ToArray();
@@ -156,12 +181,16 @@ namespace CharacterBridge {
   var reserved=new HashSet<int>(entries.Select(e=>e.item.id).Concat(builtIn.Select(e=>e.id)));
   var used=builtIn.ToDictionary(e=>e.id);
   var privateSlots=new HashSet<int>(entries.Where(e=>e.item.IsIdle).Select(e=>e.item.id));
+  // Build once per role and catalog revision. A large collection otherwise
+  // rescans every joint and allocates a predicate for every animated channel.
+  HashSet<string> sources=null;
   int spare=254;
   foreach(var e in entries){
    var item=e.item;
    if(!e.book.InScope(item,p))continue;
    if(used.TryGetValue(item.id,out var existing)||(!item.IsIdle&&privateSlots.Contains(item.id))){
-    if(existing!=null&&existing.signature==item.signature&&existing.clip==item.clip){
+    if(existing!=null&&existing.signature==item.signature&&existing.clip==item.clip&&
+       (string.IsNullOrEmpty(existing.module)||string.IsNullOrEmpty(item.module)||existing.module==item.module)){
      warn(e.key+" duplicate "+item.clip+" for "+p.id);continue;
     }
     while(spare>0&&reserved.Contains(spare))spare--;
@@ -173,7 +202,11 @@ namespace CharacterBridge {
    // Keep its slot reserved during collision resolution so existing assignments
    // cannot silently start another action after upgrading.
    if(item.Retired)continue;
-   if(!e.book.Compatible(item,p,mesh)){warn(e.key+" incompatible "+item.clip+" for "+p.id);continue;}
+   if(sources==null&&item.data.bone.Length!=0){
+    sources=new HashSet<string>(StringComparer.Ordinal);
+    foreach(var joint in p.joints)sources.Add(joint.source);
+   }
+   if(!HasChannels(item,p,mesh,sources)){warn(e.key+" incompatible "+item.clip+" for "+p.id);continue;}
    clips.Add(e.key+"#"+item.id,item.data);
    result.Add(item);
   }

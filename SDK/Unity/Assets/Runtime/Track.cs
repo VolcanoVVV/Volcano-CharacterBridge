@@ -66,10 +66,28 @@ public sealed class ClipData {
   return result;
  }
  public static void Decode(byte[] bytes,Dictionary<string,ClipData> result,bool allowTravel){
+   DecodeStream(bytes,result,allowTravel,null);
+ }
+#if UNITY_EDITOR
+ // Preserve the exact encoded samples. Normalizing/re-encoding a single
+ // track would break byte-keyed CBX overlays, even for identical poses.
+ public static void Separate(byte[] bytes,Dictionary<string,byte[]> streams){
+  var decoded=new Dictionary<string,ClipData>();
+  DecodeStream(bytes,decoded,true,(name,offset,count)=>{
+   if(bytes[4]==1){streams.Add(name,bytes);return;}
+   var single=new byte[count+5];
+   Array.Copy(bytes,single,4);single[4]=1;
+   Array.Copy(bytes,offset,single,5,count);
+   streams.Add(name,single);
+  });
+ }
+#endif
+ static void DecodeStream(byte[] bytes,Dictionary<string,ClipData> result,bool allowTravel,Action<string,int,int> slice){
    using var rd=new BinaryReader(new MemoryStream(bytes));
    if(rd.ReadUInt32()!=0x31424354)throw new InvalidDataException("Track header");
    int total=rd.ReadByte();
    for(int k=0;k<total;k++){
+    int offset=(int)rd.BaseStream.Position;
     var data=new ClipData{name=rd.ReadString(),duration=rd.ReadSingle(),frames=rd.ReadInt32()};
     if(!(data.duration>0&&data.duration<=120)||data.frames<2||data.frames>7201)throw new InvalidDataException("Channel length");
     int nb=rd.ReadByte(),ns=rd.ReadByte();
@@ -103,6 +121,7 @@ public sealed class ClipData {
      }
     }
     result.Add(data.name,data);
+    slice?.Invoke(data.name,offset,(int)rd.BaseStream.Position-offset);
    }
    if(rd.BaseStream.Position!=rd.BaseStream.Length)throw new InvalidDataException("Unexpected track bytes");
  }

@@ -4,6 +4,8 @@
 
 查路径先看[安装树](../architecture/界限.md)。扩展、Dance 与卡片分别归客户端核心目录下的 `Roles`、`Dance`、`Portraits`。加载器递归扫描，双份 GUID 先查新旧目录并存。旧角色 ZIP 只能用 `-DataOnly` 读取数据和卡片，不把旧 DLL 导入安装或标记为通过发行校验。角色导出使用专用 Unity 副本，验证导出后 `-SkipUnity` 仍可复用同一份输入。
 
+**动作变更**　先读[制作与迁移](../../SDK/Docs/Dance.md)。检查 `New-ActionPack` 输出、`ActionRegistration`、`RoleDiscovery`、`Library.CheckModule`、`Library.Merge` 和 `WheelState`。用空目录、两包同首选编号、移除、恢复与错误包并存做对照。仓库显示兼容项，不能占用玩家已有的槽位。不要用文件名猜角色，服务端不能下发执行代码。旧库保持原命名与字节，不把多项库直接改成单项名。
+
 1. **确定对象**。记录本次请求属于纯调查、代码修改、构建、离线注册、安装或实机中的哪些。核对 `git rev-parse HEAD`、工作树、SDK 版本、已安装 DLL 与新日志时间。未授权部署不覆盖游戏。按本项目约定，进战局由玩家手动执行。
 2. **确定编译路径**。读 `SDK/Client/CharacterBridge.csproj`、`Il2Cpp.props`、`RuntimeItems.props`、`Client/IL2CPP/BridgePlugin.cs`。找到真实注册点、回调、对象、入口和恢复。不要默认复用旧 Mono 补丁，别把 interop 包装方法的实现当原生逻辑。无法解析的 ICall 要记录具体签名和替代能力，不能在每帧反复抛异常。
 3. **按第一处差异定位**。下表按问题选行。记录支持与否定两种证据，缺实机画面时不能声称视觉通过。

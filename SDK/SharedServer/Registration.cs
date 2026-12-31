@@ -20,7 +20,7 @@ public record Metadata : IModMetadata {
     public string ModGuid {get;init;} = "com.volcano.characterbridge.server";
     public string Name {get;init;} = "Volcano-CharacterBridge Server";
     public string Author {get;init;} = "Volcano";
-    public Version Version {get;init;} = new("2.0.1");
+    public Version Version {get;init;} = new("2.1.0");
     public Range SptVersion {get;init;} = new("~5.0.0");
     public string License {get;init;} = "GPL-3.0-only";
     public Dictionary<string, Range>? ModDependencies {get;init;} = new();

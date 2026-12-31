@@ -7,6 +7,9 @@ using UnityEditor;
 using CharacterBridge;
 public static class EmoteAudio {
  public static void Include(string input,string folder,string catalog,List<string> paths,CharacterRecipe.LoopBinding[] bindings){
+  Include(input,folder,catalog,paths,bindings,null);
+ }
+ public static void Include(string input,string folder,string catalog,List<string> paths,CharacterRecipe.LoopBinding[] bindings,Action<string> beforeImport){
   var overrides=new Dictionary<int,string>();
   var lib=JsonUtility.FromJson<Library>(File.ReadAllText(catalog));
   if(lib.items==null)throw new InvalidDataException("Missing action catalog");
@@ -43,6 +46,7 @@ public static class EmoteAudio {
    string path=folder+"/Sound_"+hash+Path.GetExtension(file).ToLowerInvariant();
    if(!added.Add(path))return hash;
    File.Copy(src,path,true);
+   beforeImport?.Invoke(path);
    AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);
    var importer=(AudioImporter)AssetImporter.GetAtPath(path);
    var settings=importer.defaultSampleSettings;

@@ -1,75 +1,128 @@
+#requires -Version 7.0
 [CmdletBinding()]
 param(
- [Parameter(Mandatory)][ValidatePattern('^[a-z0-9][a-z0-9_-]{0,47}$')][Alias('动作包')][string]$Pack,
+ [Parameter(Mandatory)][Alias('动作包')][string]$Pack,
  [Alias('编辑器')][string]$Editor=$env:CB_UNITY,
- [Alias('游戏目录')][string]$GameDir=$env:CB_GAME,
- [Alias('使用已有资源包')][switch]$UseBuiltBundle
+ [Alias('游戏目录')][string]$GameDir,
+ [Alias('动作源目录')][string]$SourceDirectory,
+ [Alias('动作编号')][ValidateRange(1,254)][int]$ActionId,
+ [Alias('使用已有资源包')][switch]$UseBuiltBundle,
+ [Alias('旧动作库')][string]$BuiltBundle
 )
 $ErrorActionPreference='Stop'
-if($Pack -cnotmatch '^[a-z0-9][a-z0-9_-]{0,47}$'){throw '动作包编号使用小写字母、数字、下划线和连字符，首字符为小写字母或数字'}
+if($Pack -cnotmatch '\A[a-z0-9][a-z0-9_-]{0,47}\z' -or $Pack -match '^(con|prn|aux|nul|com[1-9]|lpt[1-9])$'){
+ throw '动作标识需为 1 至 48 位小写字母、数字、下划线或连字符，以字母或数字开头，避开设备名。'
+}
+if($UseBuiltBundle -and ($SourceDirectory -or $ActionId)){throw '旧动作库只能整体迁移。单项导出需要动作源目录。'}
+if($BuiltBundle -and !$UseBuiltBundle){throw '指定旧文件时需同时提供 -UseBuiltBundle'}
+if($GameDir -and (Get-Item -LiteralPath "$GameDir/SPT_Runtime/SPTarkov.Server.Core.dll").VersionInfo.ProductVersion -notmatch '^5\.0\.0-RELEASE(\+|$)'){
+ throw 'GameDir 需指向 SPT 5.0.0 正式版根目录，离线制作可省略此参数'
+}
 $root=Split-Path $PSScriptRoot -Parent
-. (Join-Path $root 'Tools/CBLicenses.ps1')
-$src="$root/ActionPacks/$Pack"
-$dst="$root/Build/Books/$Pack"
-New-Item -ItemType Directory -Force $dst|Out-Null
-if(!(Test-Path -LiteralPath "$src/Emotes.json")){throw '找不到动作清单 Emotes.json'}
-if(!$UseBuiltBundle){
- $old=$env:CB_BOOK
+. "$PSScriptRoot/WorkspaceCleanup.ps1"
+. "$PSScriptRoot/Unity6Checks.ps1"
+. "$PSScriptRoot/CBLicenses.ps1"
+Assert-CbPlainPath $root -IgnorePins
+$books="$root/Build/Books/$Pack"
+foreach($parent in "$root/Build","$root/Build/Books",$books){
+ if(Test-Path -LiteralPath $parent){Assert-CbPlainPath $parent -IgnorePins}
+}
+$tag=[guid]::NewGuid().ToString('N').Substring(0,12)
+$output=Join-Path $books $tag
+$modules=Join-Path $output 'Modules'
+$names=@()
+if($UseBuiltBundle){
+ if(!$BuiltBundle){$BuiltBundle="$books/cb-actions-$Pack.bundle"}
+ $old=Get-Item -LiteralPath $BuiltBundle
+ if($old.Name -cne "cb-actions-$Pack.bundle"){throw '保留旧动作库的原始标识和文件名'}
+ Assert-CbPlainPath $old.FullName -IgnorePins
+ $names=@($old.Name)
+}else{
+ if(!$SourceDirectory){$SourceDirectory="$root/ActionPacks/$Pack"}
+ $src=(Get-Item -LiteralPath $SourceDirectory).FullName
+ Assert-CbPlainPath $src -IgnorePins
+ $catalog=Join-Path $src 'Emotes.json'
+ Assert-CbPlainPath $catalog -IgnorePins
+ if((Get-Item -LiteralPath $catalog).Length -gt 1048576){throw '动作清单过大'}
+ $meta=Get-Content -LiteralPath $catalog -Raw | ConvertFrom-Json -Depth 32
+ if($meta.items -isnot [array] -or !$meta.items.Count -or $meta.items.Count -gt 254){throw '动作数量必须在 1 至 254 之间'}
+ $ids=[Collections.Generic.HashSet[int]]::new()
+ $clips=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+ foreach($row in $meta.items){
+  if($row.id -isnot [long] -and $row.id -isnot [int] -or $row.id -lt 1 -or $row.id -gt 254 -or !$ids.Add($row.id) -or
+     [string]::IsNullOrWhiteSpace($row.clip) -or !$clips.Add($row.clip)){throw '动作编号或轨道标识无效或重复'}
+  if($ActionId -and $ActionId -ne $row.id){continue}
+  $names+=('dance-{0}-{1:D3}.bundle' -f $Pack,$row.id)
+  foreach($file in $row.audio,$row.intro){
+   if([string]::IsNullOrWhiteSpace($file)){continue}
+   if($file -ne [IO.Path]::GetFileName($file) -or $file -notmatch '\.(wav|ogg)$' -or $file.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0){
+    throw '音频绑定只能指向 Audio 目录内的单个 WAV 或 OGG 文件'
+   }
+   Assert-CbPlainPath "$src/Audio/$file" -IgnorePins
+  }
+ }
+ if(!$names.Count){throw "未找到动作编号 $ActionId"}
+ $tracks=@(Get-ChildItem -LiteralPath $src -Filter '*.motion' -Force -File)
+ if(!$tracks.Count){throw '缺少 .motion 轨道'}
+ foreach($file in $tracks){Assert-CbPlainPath $file.FullName -IgnorePins}
+ if(!$Editor -or (Get-Item -LiteralPath $Editor).VersionInfo.ProductVersion -notmatch '^6000\.5\.7f1([ _]|$)'){throw '需要 Unity 6000.5.7f1'}
+}
+New-Item -ItemType Directory -Path $output | Out-Null
+[void][IO.Directory]::CreateDirectory($modules)
+if($UseBuiltBundle){
+ [IO.File]::Copy($old.FullName,(Join-Path $modules $old.Name))
+}else{
+ $workspace=Join-Path $root "Build/Book-$tag"
+ New-Item -ItemType Directory -Path $workspace | Out-Null
+ Initialize-CbUnity6Project -Sdk $root -Work $workspace -VerifyInputs -BuildBundles
+ $raw=Join-Path $workspace 'Modules'
+ Invoke-CbUnity6 -Workspace $workspace -Editor $Editor -Step book -Method ActionBookBuilder.Run -TimeoutSeconds 3600 -Parameters @{
+  '-cbSource'=$src; '-cbPack'=$Pack; '-cbOutput'=$raw; '-cbAction'="$ActionId"
+ } -Expected "CB BOOK PASS $Pack $($names.Count)"
+ [IO.File]::Copy("$workspace/book.log","$output/book.log")
+ $actual=@(Get-ChildItem -LiteralPath $raw -Filter '*.bundle' -File | ForEach-Object Name)
+ if(Compare-Object $names $actual -CaseSensitive){throw '导出的模块与所选的动作清单不一致'}
+ foreach($name in $names){[IO.File]::Copy("$raw/$name","$modules/$name")}
+}
+$prefix='SPT_Runtime/user/mods/CharacterBridge.Server/bundles/characterbridge/actions/'
+$notices=Get-CbNoticeFiles
+$noticeKeys=[string[]]$notices.Keys
+[Array]::Sort($noticeKeys,[StringComparer]::Ordinal)
+$hashes=foreach($name in $names){
+ $file=Join-Path $modules $name
+ Assert-CbUnity6Bundle $file -LegacyAction:$UseBuiltBundle
+ $digest=(Get-FileHash -LiteralPath $file).Hash
+ $zip=Join-Path $output ([IO.Path]::ChangeExtension($name,'.zip'))
+ $archive=[IO.Compression.ZipFile]::Open($zip,'Create')
  try{
-  $env:CB_BOOK=$Pack
-  $p=Start-Process -FilePath $Editor -ArgumentList @('-batchmode','-quit','-projectPath',('"'+$root+'\Unity"'),'-executeMethod','ActionBookBuilder.Run','-logFile',('"'+$dst+'\book.log"')) -WindowStyle Hidden -PassThru -Wait
-  if($p.ExitCode -ne 0 -or !(Select-String -Path "$dst/book.log" -SimpleMatch "CB BOOK PASS $Pack " -Quiet)){throw "请检查动作库日志 $dst/book.log"}
- }finally{$env:CB_BOOK=$old}
+  # Timestamps should not turn an identical single-module rebuild into an update.
+  $payloads=[ordered]@{($prefix+$name)=$file}
+  foreach($entry in $noticeKeys){$payloads.Add("CharacterBridge-Licenses/$entry",$notices[$entry])}
+  foreach($key in $payloads.Keys){
+   $entry=$archive.CreateEntry($key)
+   # SPT indexes by length and mtime. Equal-length updates must not
+   # inherit an identical timestamp after extraction. ZIP rounds to 2 s.
+   $stamp=[DateTimeOffset]::new(2000,1,1,0,0,0,[TimeSpan]::Zero)
+   if($key -ceq ($prefix+$name)){$stamp=$stamp.AddSeconds(2*([Convert]::ToUInt32($digest.Substring(0,8),16)%315532800L))}
+   $entry.LastWriteTime=$stamp
+   $stream=$entry.Open()
+   try{
+    $source=[IO.File]::OpenRead($payloads[$key])
+    try{$source.CopyTo($stream)}finally{$source.Dispose()}
+   }finally{$stream.Dispose()}
+  }
+ }finally{$archive.Dispose()}
+ Assert-CbNoticeArchive $zip
+ $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+ try{
+  $payload=@($archive.Entries|Where-Object { !$_.FullName.StartsWith('CharacterBridge-Licenses/',[StringComparison]::Ordinal) })
+  if($payload.Count -ne 1 -or $payload[0].FullName -cne ($prefix+$name)){throw "动作包路径不符 $name"}
+  $stream=$payload[0].Open()
+  try{if((Get-FileHash -InputStream $stream).Hash -cne $digest){throw "动作包校验失败 $name"}}finally{$stream.Dispose()}
+ }finally{$archive.Dispose()}
+ "$digest  Modules/$name"
+ "$((Get-FileHash -LiteralPath $zip).Hash)  $([IO.Path]::GetFileName($zip))"
 }
-$server=Join-Path $GameDir 'SPT_Runtime'
-if((Get-Item -LiteralPath "$server/SPTarkov.Server.Core.dll").VersionInfo.ProductVersion -notmatch '^5\.0\.0-RELEASE(\+|$)'){throw '将 GameDir 指向 SPT 5.0.0 正式版根目录'}
-$name="CB-Actions-$Pack"
-$key="characterbridge/actions/cb-actions-$Pack.bundle"
-$work=Join-Path $dst ([guid]::NewGuid().ToString('N'))
-$folder="$work/payload/SPT_Runtime/user/mods/$name"
-New-Item -ItemType Directory "$folder/bundles/characterbridge/actions"|Out-Null
-Copy-Item -LiteralPath "$dst/cb-actions-$Pack.bundle" -Destination "$folder/bundles/$key"
-$manifest=@{manifest=@(@{key=$key;dependencyKeys=@()})}|ConvertTo-Json -Depth 6
-function Save-Source([string]$File,[string]$Content){
- [IO.File]::WriteAllText($File,$Content,[Text.UTF8Encoding]::new($false))
-}
-Save-Source "$folder/bundles.json" $manifest
-$project=@'
-<Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><Version>1.0.0</Version><DebugType>none</DebugType><NuGetAudit>false</NuGetAudit></PropertyGroup>
-<ItemGroup>
-<Reference Include="SPTarkov.Server.Core"><HintPath>$(ServerRoot)\SPTarkov.Server.Core.dll</HintPath><Private>false</Private></Reference>
-<Reference Include="SemanticVersioning"><HintPath>$(ServerRoot)\SemanticVersioning.dll</HintPath><Private>false</Private></Reference>
-</ItemGroup></Project>
-'@
-$source=@'
-using System.Collections.Generic;
-using SPTarkov.Server.Core.Models.Spt.Mod;
-using SemanticVersioning;
-namespace CharacterBridge.Books;
-public record Metadata:IModMetadata {
- public string ModGuid {get;init;}="com.characterbridge.actions.PACK_ID";
- public string Name {get;init;}="CharacterBridge Actions PACK_ID";
- public string Author {get;init;}="CharacterBridge SDK";
- public Version Version {get;init;}=new("1.0.0");
- public Range SptVersion {get;init;}=new("~5.0.0");
- public string License {get;init;}="GPL-3.0-only";
- public Dictionary<string,Range>? ModDependencies {get;init;}
- public string? Url {get;init;}
- public List<string>? Contributors {get;init;}
- public List<string>? Incompatibilities {get;init;}
- public bool HasPrepatcher {get;init;}
-}
-'@
-Save-Source "$work/$name.csproj" $project
-Save-Source "$work/Metadata.cs" ($source.Replace("PACK_ID",$Pack))
-dotnet build "$work/$name.csproj" -c Release --nologo "-p:ServerRoot=$server"
-if($LASTEXITCODE -ne 0){throw '动作包元数据编译失败'}
-Copy-Item -LiteralPath "$work/bin/Release/net10.0/$name.dll" -Destination $folder
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip="$dst/$name.zip"
-$tmp="$work/$name.zip"
-[IO.Compression.ZipFile]::CreateFromDirectory("$work/payload",$tmp)
-Add-CbNoticesToZip $tmp
-if(Test-Path $zip){[IO.File]::Replace($tmp,$zip,"$work/previous.zip")}else{[IO.File]::Move($tmp,$zip)}
-Write-Output $zip
+$hashes | Set-Content -LiteralPath "$output/SHA256SUMS.txt" -Encoding utf8NoBOM
+Write-Host "ACTION PACKAGE PASS files=$($names.Count) legacy=$([bool]$UseBuiltBundle)"
+Write-Output $output
